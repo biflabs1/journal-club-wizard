@@ -1,65 +1,304 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import { Upload, FileText, ArrowRight, Loader2, Link2, AlertCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { useJournalStore } from "@/lib/store";
+
+export default function LandingPage() {
+  const router = useRouter();
+  const { setArticleText, setPdfBlobUrl } = useJournalStore();
+  
+  const [articleInput, setArticleInput] = useState("");
+  const [inputMode, setInputMode] = useState<"upload" | "paste" | "url">("upload");
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [urlInput, setUrlInput] = useState("");
+  const [urlError, setUrlError] = useState<string | null>(null);
+  
+  const pdfFileRef = useRef<File | null>(null);
+
+  const canStart = articleInput.trim().length > 0;
+
+  const handleFileUpload = useCallback(async (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      alert("Please upload a PDF file");
+      return;
+    }
+
+    setIsLoading(true);
+    setFileName(file.name);
+    pdfFileRef.current = file;
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/parse-pdf", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to parse PDF");
+      }
+
+      const { text } = await response.json();
+      setArticleInput(text);
+    } catch (error) {
+      console.error("PDF parsing error:", error);
+      alert("Failed to parse PDF. Please try pasting the text instead.");
+      setFileName(null);
+      pdfFileRef.current = null;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleUrlFetch = async () => {
+    if (!urlInput.trim()) return;
+    
+    setIsLoading(true);
+    setUrlError(null);
+
+    try {
+      const response = await fetch("/api/fetch-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: urlInput.trim() }),
+      });
+
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to fetch article");
+      }
+
+      setArticleInput(data.text);
+    } catch (error) {
+      console.error("URL fetch error:", error);
+      setUrlError(error instanceof Error ? error.message : "Failed to fetch article from URL");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setIsDragging(false);
+      const file = e.dataTransfer.files[0];
+      if (file) handleFileUpload(file);
+    },
+    [handleFileUpload]
+  );
+
+  const handleStart = () => {
+    if (pdfFileRef.current) {
+      const blobUrl = URL.createObjectURL(pdfFileRef.current);
+      setPdfBlobUrl(blobUrl);
+    } else {
+      setPdfBlobUrl(null);
+    }
+    
+    setArticleText(articleInput.trim(), fileName ?? undefined);
+    router.push("/workspace");
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="min-h-screen bg-void">
+      <div className="relative z-10 container mx-auto px-4 py-24 max-w-lg">
+        {/* Hero */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="text-center mb-10"
+        >
+          <h1 className="text-3xl font-semibold tracking-tight mb-3 title-glow">
+            Journal Club Wizard
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-sm text-zinc-500">
+            AI-guided critical appraisal for medical research
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        </motion.div>
+
+        {/* Main Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.1, duration: 0.5 }}
+          className="glass-panel rounded-lg p-5"
+        >
+          {/* Mode Toggle */}
+          <div className="flex gap-1 mb-4">
+            {[
+              { mode: "upload" as const, icon: Upload, label: "PDF" },
+              { mode: "paste" as const, icon: FileText, label: "Text" },
+              { mode: "url" as const, icon: Link2, label: "URL" },
+            ].map(({ mode, icon: Icon, label }) => (
+              <button
+                key={mode}
+                onClick={() => setInputMode(mode)}
+                className={`flex-1 h-9 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
+                  inputMode === mode
+                    ? "bg-blue-600 text-white"
+                    : "bg-zinc-800/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-300"
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/* Input Area */}
+          {inputMode === "upload" ? (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDrop}
+              className={`relative min-h-[160px] rounded-md flex flex-col items-center justify-center gap-2 transition-colors border ${
+                isDragging
+                  ? "border-blue-500/50 bg-blue-500/5"
+                  : "border-zinc-700 bg-zinc-900/30 hover:border-zinc-600"
+              }`}
+            >
+              {isLoading ? (
+                <div className="text-center">
+                  <Loader2 className="w-6 h-6 text-blue-500 animate-spin mx-auto mb-2" />
+                  <p className="text-xs text-zinc-500">Extracting text...</p>
+                </div>
+              ) : fileName ? (
+                <div className="text-center px-4">
+                  <FileText className="w-6 h-6 text-blue-500 mx-auto mb-2" />
+                  <p className="text-sm font-medium text-zinc-200">{fileName}</p>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    {articleInput.length.toLocaleString()} characters
+                  </p>
+                  <button
+                    onClick={() => {
+                      setFileName(null);
+                      setArticleInput("");
+                      pdfFileRef.current = null;
+                    }}
+                    className="mt-2 text-xs text-zinc-600 hover:text-zinc-400 transition-colors"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <Upload className="w-5 h-5 text-zinc-500" />
+                  <p className="text-xs text-zinc-500">
+                    Drop PDF here or click to browse
+                  </p>
+                  <input
+                    type="file"
+                    accept=".pdf"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleFileUpload(file);
+                    }}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                  />
+                </>
+              )}
+            </div>
+          ) : inputMode === "paste" ? (
+            <div className="space-y-2">
+              <Textarea
+                placeholder="Paste article text here..."
+                value={articleInput}
+                onChange={(e) => setArticleInput(e.target.value)}
+                className="min-h-[160px] bg-zinc-900/30 border-zinc-700 hover:border-zinc-600 focus:border-zinc-500 rounded-md resize-none text-sm placeholder:text-zinc-600"
+              />
+              {articleInput && (
+                <p className="text-xs text-zinc-600 text-right">
+                  {articleInput.length.toLocaleString()} characters
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex gap-2">
+                <Input
+                  type="url"
+                  placeholder="https://pubmed.ncbi.nlm.nih.gov/..."
+                  value={urlInput}
+                  onChange={(e) => {
+                    setUrlInput(e.target.value);
+                    setUrlError(null);
+                  }}
+                  className="flex-1 h-10 bg-zinc-900/30 border-zinc-700 hover:border-zinc-600 focus:border-zinc-500 rounded-md text-sm placeholder:text-zinc-600"
+                />
+                <Button
+                  onClick={handleUrlFetch}
+                  disabled={!urlInput.trim() || isLoading}
+                  className="h-10 px-4 bg-blue-600 hover:bg-blue-500 text-white"
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    "Fetch"
+                  )}
+                </Button>
+              </div>
+
+              {urlError && (
+                <div className="flex items-start gap-2 p-2 rounded bg-red-500/10 border border-red-500/20">
+                  <AlertCircle className="w-3.5 h-3.5 text-red-400 mt-0.5 shrink-0" />
+                  <p className="text-xs text-red-400">{urlError}</p>
+                </div>
+              )}
+
+              {articleInput && !urlError && (
+                <div className="p-2 rounded bg-green-500/10 border border-green-500/20">
+                  <p className="text-xs text-green-400">
+                    ✓ Fetched {articleInput.length.toLocaleString()} characters
+                  </p>
+                </div>
+              )}
+
+              <div className="flex items-start gap-2 pt-1">
+                <AlertCircle className="w-3 h-3 text-zinc-600 mt-0.5 shrink-0" />
+                <p className="text-[10px] text-zinc-600 leading-relaxed">
+                  URL extraction may not work for paywalled sites. For best results, upload the PDF.
+                </p>
+              </div>
+            </div>
+          )}
+        </motion.div>
+
+        {/* Start Button */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 0.2, duration: 0.4 }}
+          className="flex justify-center pt-6"
+        >
+          <button
+            onClick={handleStart}
+            disabled={!canStart}
+            className={`px-6 py-2.5 rounded-md font-medium text-sm flex items-center gap-2 transition-colors ${
+              canStart
+                ? "bg-white text-zinc-900 hover:bg-zinc-200"
+                : "bg-zinc-800 text-zinc-600 cursor-not-allowed"
+            }`}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+            Start Appraisal
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </motion.div>
+      </div>
     </div>
   );
 }
