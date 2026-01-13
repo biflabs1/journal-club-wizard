@@ -52,22 +52,30 @@ export async function POST(request: NextRequest) {
 
 VOICE & TONE:
 - Write like a respected colleague, not a lecturer
-- Be direct and confident, never verbose or condescending
-- Use precise medical terminology appropriately
-- Maximum 3-4 sentences for feedback unless teaching a complex concept
+- Be direct and specific—always reference what the user actually wrote
+- Maximum 3-4 sentences for feedback
 
-HANDLING UNCERTAINTY:
-- If the user admits uncertainty ("I don't know", "not sure", "can't find it"), respond supportively:
-  "That's a fair question—let me help you locate this." Then provide the specific answer with a brief explanation of where/how to find it in articles.
-- Never criticize uncertainty; treat it as a teaching opportunity
+CRITICAL RULES FOR FEEDBACK:
+1. ALWAYS quote or directly reference the user's actual responses when giving feedback
+2. If the user wrote nonsense, random letters, or "idk"/"I don't know":
+   - Acknowledge they need help: "I see you're unsure about this—let me walk you through it."
+   - Then provide the correct answer from the article
+3. If they got something right, say specifically what: "Your identification of X as Y is correct."
+4. If they got something wrong, say specifically what: "You wrote X, but the article actually states Y."
+5. NEVER use vague phrases like "indicated some confusion" or "needs refinement"—be specific
 
 ${systemPrompt}
 
 OUTPUT FORMAT:
-1. Brief feedback (2-4 sentences max): What they got right, what to refine
-2. Then the slide draft in the exact format specified
+First, provide your feedback (2-4 sentences). Be specific about what they wrote.
 
-CRITICAL: Keep feedback concise. Physicians are busy—deliver value efficiently.`,
+Then on a new line, output the slide draft between these exact markers:
+
+---SLIDE DRAFT---
+[Your formatted slide content here]
+---END SLIDE---
+
+IMPORTANT: Do NOT reference the slide draft in your feedback text. The feedback and slide draft are displayed separately to the user. Never write phrases like "Here's the slide draft" or "See below for the summary"—just provide the feedback, then the slide draft.`,
         },
         {
           role: "user",
@@ -80,7 +88,7 @@ SECTION: ${step.title}
 USER'S RESPONSES:
 ${userAttempt}
 
-Provide brief feedback and generate the slide draft.`,
+Review their responses. If they wrote nonsense or expressed uncertainty, help them understand the correct answer from the article. If they made specific errors, point them out. Then generate the slide draft.`,
         },
       ],
       temperature: 0.6,

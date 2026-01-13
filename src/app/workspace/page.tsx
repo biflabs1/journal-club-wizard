@@ -28,6 +28,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useJournalStore } from "@/lib/store";
 import { JOURNAL_CLUB_STEPS, TOTAL_STEPS } from "@/lib/journalClubSteps";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useTheme } from "@/components/ThemeProvider";
 
 // Extract article title from text (usually the first substantial line)
 function extractArticleTitle(text: string): string {
@@ -75,6 +76,7 @@ export default function WorkspacePage() {
   const [isSectionsOpen, setIsSectionsOpen] = useState(false);
   
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { theme } = useTheme();
 
   const currentStep = JOURNAL_CLUB_STEPS[currentStepIndex];
   const currentSubStep = currentStep?.subSteps[currentSubStepIndex];
@@ -264,24 +266,36 @@ export default function WorkspacePage() {
   return (
     <div className="min-h-screen bg-workspace flex flex-col">
       {/* Header */}
-      <header className="h-12 border-b border-zinc-800 bg-zinc-950/90 backdrop-blur-sm flex items-center px-4 shrink-0">
+      <header className={`h-12 border-b backdrop-blur-sm flex items-center px-4 shrink-0 ${
+        theme === "dark" 
+          ? "border-zinc-800 bg-zinc-950/90" 
+          : "border-slate-200 bg-white/90"
+      }`}>
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => router.push("/")}
-            className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 h-8 px-2 shrink-0"
+            className={`h-8 px-2 shrink-0 ${
+              theme === "dark"
+                ? "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+                : "text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+            }`}
           >
             <ChevronLeft className="w-4 h-4 mr-1" />
             Exit
           </Button>
-          <div className="h-4 w-px bg-zinc-800 shrink-0" />
+          <div className={`h-4 w-px shrink-0 ${theme === "dark" ? "bg-zinc-800" : "bg-slate-200"}`} />
           
           <Button
             variant="ghost"
             size="sm"
             onClick={() => setIsPdfVisible(!isPdfVisible)}
-            className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 h-8 px-2 shrink-0"
+            className={`h-8 px-2 shrink-0 ${
+              theme === "dark"
+                ? "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+                : "text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+            }`}
           >
             {isPdfVisible ? (
               <PanelLeftClose className="w-4 h-4 mr-1.5" />
@@ -291,8 +305,8 @@ export default function WorkspacePage() {
             {isPdfVisible ? "Hide" : "Show"} Article
           </Button>
           
-          <div className="h-4 w-px bg-zinc-800 shrink-0" />
-          <span className="text-sm text-zinc-400 truncate" title={articleTitle}>
+          <div className={`h-4 w-px shrink-0 ${theme === "dark" ? "bg-zinc-800" : "bg-slate-200"}`} />
+          <span className={`text-sm truncate ${theme === "dark" ? "text-zinc-400" : "text-slate-600"}`} title={articleTitle}>
             {articleTitle}
           </span>
         </div>
@@ -306,10 +320,14 @@ export default function WorkspacePage() {
           <div className="relative">
             <button
               onClick={() => setIsSectionsOpen(!isSectionsOpen)}
-              className="flex items-center gap-2 h-8 px-3 rounded-md bg-zinc-800/50 hover:bg-zinc-800 text-zinc-300 text-sm transition-colors"
+              className={`flex items-center gap-2 h-8 px-3 rounded-md text-sm transition-colors ${
+                theme === "dark"
+                  ? "bg-zinc-800/50 hover:bg-zinc-800 text-zinc-300"
+                  : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+              }`}
             >
               <span className="font-medium">{completedSections.length}/{TOTAL_STEPS}</span>
-              <div className="w-16 h-1.5 bg-zinc-700 rounded-full overflow-hidden">
+              <div className={`w-16 h-1.5 rounded-full overflow-hidden ${theme === "dark" ? "bg-zinc-700" : "bg-slate-300"}`}>
                 <motion.div
                   className="h-full bg-blue-500 rounded-full"
                   initial={{ width: 0 }}
@@ -333,10 +351,14 @@ export default function WorkspacePage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute right-0 top-full mt-2 w-72 bg-zinc-900 border border-zinc-700 rounded-lg shadow-xl z-50 overflow-hidden"
+                    className={`absolute right-0 top-full mt-2 w-72 rounded-lg shadow-xl z-50 overflow-hidden ${
+                      theme === "dark"
+                        ? "bg-zinc-900 border border-zinc-700"
+                        : "bg-white border border-slate-200"
+                    }`}
                   >
-                    <div className="p-2 border-b border-zinc-800">
-                      <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider px-2">
+                    <div className={`p-2 border-b ${theme === "dark" ? "border-zinc-800" : "border-slate-100"}`}>
+                      <p className={`text-xs font-semibold uppercase tracking-wider px-2 ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`}>
                         All Sections
                       </p>
                     </div>
@@ -356,7 +378,9 @@ export default function WorkspacePage() {
                               className={`w-full flex items-center gap-2.5 p-2.5 rounded-md text-left transition-colors ${
                                 isCurrent
                                   ? "bg-blue-600/20 text-blue-100"
-                                  : "hover:bg-zinc-800 text-zinc-300"
+                                  : theme === "dark"
+                                    ? "hover:bg-zinc-800 text-zinc-300"
+                                    : "hover:bg-slate-100 text-slate-700"
                               }`}
                             >
                               {completed ? (
@@ -443,13 +467,21 @@ export default function WorkspacePage() {
         {/* Center Panel - Active Workspace (Now Full Width) */}
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Step Navigation */}
-          <div className="h-14 px-4 border-b border-zinc-800 flex items-center justify-between shrink-0 bg-zinc-950/50">
+          <div className={`h-14 px-4 border-b flex items-center justify-between shrink-0 ${
+            theme === "dark"
+              ? "border-zinc-800 bg-zinc-950/50"
+              : "border-slate-200 bg-slate-50/50"
+          }`}>
             <Button
               variant="ghost"
               size="sm"
               onClick={() => navigateStep("prev")}
               disabled={currentStepIndex === 0}
-              className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 h-8"
+              className={`h-8 ${
+                theme === "dark"
+                  ? "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+                  : "text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+              }`}
             >
               <ChevronLeft className="w-4 h-4" />
             </Button>
@@ -458,7 +490,7 @@ export default function WorkspacePage() {
               <p className="text-[11px] font-medium text-blue-500 uppercase tracking-wider">
                 Step {currentStepIndex + 1} of {TOTAL_STEPS}
               </p>
-              <h2 className="text-lg font-semibold text-white">
+              <h2 className={`text-lg font-semibold ${theme === "dark" ? "text-white" : "text-slate-800"}`}>
                 {currentStep?.title}
               </h2>
             </div>
@@ -468,7 +500,11 @@ export default function WorkspacePage() {
               size="sm"
               onClick={() => navigateStep("next")}
               disabled={currentStepIndex === TOTAL_STEPS - 1}
-              className="text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800 h-8"
+              className={`h-8 ${
+                theme === "dark"
+                  ? "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+                  : "text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+              }`}
             >
               <ChevronRight className="w-4 h-4" />
             </Button>
@@ -486,8 +522,8 @@ export default function WorkspacePage() {
                 className="workspace-card overflow-hidden"
               >
                 {/* Sub-step Progress */}
-                <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
-                  <span className="text-sm font-medium text-zinc-400">
+                <div className={`px-4 py-3 border-b flex items-center justify-between ${theme === "dark" ? "border-zinc-800" : "border-slate-200"}`}>
+                  <span className={`text-sm font-medium ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`}>
                     Question {currentSubStepIndex + 1} of {totalSubSteps}
                   </span>
                   <div className="flex gap-1.5">
@@ -513,8 +549,8 @@ export default function WorkspacePage() {
                 </div>
 
                 {/* Question */}
-                <div className="p-4 border-b border-zinc-800">
-                  <p className="text-base font-medium text-zinc-100 leading-relaxed">
+                <div className={`p-4 border-b ${theme === "dark" ? "border-zinc-800" : "border-slate-200"}`}>
+                  <p className={`text-base font-medium leading-relaxed ${theme === "dark" ? "text-zinc-100" : "text-slate-800"}`}>
                     {currentSubStep?.question}
                   </p>
                 </div>
@@ -524,21 +560,23 @@ export default function WorkspacePage() {
                   {currentSubStep?.options ? (
                     <div className="space-y-2">
                       {currentSubStep.options.map((option) => (
-                        <button
-                          key={option}
-                          onClick={() => setCurrentAnswer(option)}
-                          disabled={isAnalyzing}
-                          className={`w-full p-3 rounded-md text-sm text-left transition-all ${
-                            currentAnswer === option
-                              ? "bg-blue-600/20 border-blue-500 text-blue-100 border"
-                              : "bg-zinc-900/50 border border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:bg-zinc-800/50"
-                          }`}
-                        >
+                          <button
+                            key={option}
+                            onClick={() => setCurrentAnswer(option)}
+                            disabled={isAnalyzing}
+                            className={`w-full p-3 rounded-md text-sm text-left transition-all ${
+                              currentAnswer === option
+                                ? "bg-blue-600/20 border-blue-500 text-blue-100 border"
+                                : theme === "dark"
+                                  ? "bg-zinc-900/50 border border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:bg-zinc-800/50"
+                                  : "bg-slate-50 border border-slate-300 text-slate-700 hover:border-slate-400 hover:bg-slate-100"
+                            }`}
+                          >
                           <div className="flex items-center gap-3">
                             <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
                               currentAnswer === option
                                 ? "border-blue-500 bg-blue-500"
-                                : "border-zinc-500"
+                                : theme === "dark" ? "border-zinc-500" : "border-slate-400"
                             }`}>
                               {currentAnswer === option && (
                                 <div className="w-2 h-2 rounded-full bg-white" />
@@ -557,11 +595,11 @@ export default function WorkspacePage() {
                       onKeyDown={handleKeyDown}
                       disabled={isAnalyzing}
                       placeholder={currentSubStep?.placeholder || "Enter your response..."}
-                      className="w-full min-h-[100px] p-3 rounded-md resize-none text-sm
-                        bg-zinc-900/50 border border-zinc-700 text-zinc-200 dark:bg-zinc-900/50 dark:border-zinc-700 dark:text-zinc-200
-                        placeholder:text-zinc-500
-                        focus:border-zinc-500 focus:outline-none
-                        transition-colors"
+                      className={`w-full min-h-[100px] p-3 rounded-md resize-none text-sm focus:outline-none transition-colors ${
+                        theme === "dark"
+                          ? "bg-zinc-900/50 border border-zinc-700 text-zinc-200 placeholder:text-zinc-500 focus:border-zinc-500"
+                          : "bg-white border border-slate-300 text-slate-800 placeholder:text-slate-400 focus:border-blue-500"
+                      }`}
                     />
                   )}
                   
@@ -579,9 +617,9 @@ export default function WorkspacePage() {
                         <ArrowLeft className="w-3.5 h-3.5" />
                         Back
                       </button>
-                      <span className="text-xs text-zinc-500">
-                        Enter to continue
-                      </span>
+                        <span className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
+                          Enter to continue
+                        </span>
                     </div>
 
                     <button
@@ -622,7 +660,7 @@ export default function WorkspacePage() {
                     className="workspace-card p-8 text-center"
                   >
                     <Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto mb-3" />
-                    <p className="text-sm text-zinc-400">Analyzing your responses...</p>
+                    <p className={`text-sm ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`}>Analyzing your responses...</p>
                   </motion.div>
                 )}
 
@@ -638,14 +676,20 @@ export default function WorkspacePage() {
                     {/* Slide Draft Card */}
                     {slideDraft && (
                       <div className="slide-draft-card overflow-hidden">
-                        <div className="px-4 py-3 border-b border-zinc-700 flex items-center justify-between bg-zinc-900/50">
-                          <span className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                        <div className={`px-4 py-3 border-b flex items-center justify-between ${
+                          theme === "dark" ? "border-zinc-700 bg-zinc-900/50" : "border-slate-200 bg-slate-50"
+                        }`}>
+                          <span className={`text-sm font-semibold flex items-center gap-2 ${theme === "dark" ? "text-zinc-200" : "text-slate-700"}`}>
                             <Sparkles className="w-4 h-4 text-blue-400" />
                             Slide Draft
                           </span>
                           <button
                             onClick={handleCopy}
-                            className="text-zinc-400 hover:text-zinc-200 transition-colors p-1.5 rounded hover:bg-zinc-800"
+                            className={`transition-colors p-1.5 rounded ${
+                              theme === "dark"
+                                ? "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+                                : "text-slate-400 hover:text-slate-600 hover:bg-slate-200"
+                            }`}
                             title="Copy to clipboard"
                           >
                             {copied ? (
@@ -666,8 +710,10 @@ export default function WorkspacePage() {
                     {/* Coach Feedback */}
                     {currentAiResponse && (
                       <div className="workspace-card overflow-hidden">
-                        <div className="px-4 py-3 border-b border-zinc-800 bg-zinc-900/30">
-                          <span className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                        <div className={`px-4 py-3 border-b ${
+                          theme === "dark" ? "border-zinc-800 bg-zinc-900/30" : "border-slate-200 bg-slate-50"
+                        }`}>
+                          <span className={`text-sm font-semibold flex items-center gap-2 ${theme === "dark" ? "text-zinc-200" : "text-slate-700"}`}>
                             <GraduationCap className="w-4 h-4 text-blue-400" />
                             Journal Coach
                           </span>

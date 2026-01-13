@@ -10,10 +10,11 @@ export function ThemeToggle() {
   return (
     <button
       onClick={toggleTheme}
-      className="relative h-8 w-8 rounded-md flex items-center justify-center
-        bg-zinc-800/50 hover:bg-zinc-700/50 dark:bg-zinc-800/50 dark:hover:bg-zinc-700/50
-        light:bg-zinc-200 light:hover:bg-zinc-300
-        transition-colors"
+      className={`relative h-9 w-9 rounded-lg flex items-center justify-center transition-all shadow-sm ${
+        theme === "dark"
+          ? "bg-zinc-800 hover:bg-zinc-700 border border-zinc-700"
+          : "bg-white hover:bg-slate-100 border border-slate-300"
+      }`}
       title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
     >
       <motion.div
@@ -22,9 +23,9 @@ export function ThemeToggle() {
         transition={{ duration: 0.3 }}
       >
         {theme === "dark" ? (
-          <Moon className="w-4 h-4 text-zinc-400" />
+          <Moon className="w-5 h-5 text-zinc-300" />
         ) : (
-          <Sun className="w-4 h-4 text-amber-500" />
+          <Sun className="w-5 h-5 text-amber-500" />
         )}
       </motion.div>
     </button>

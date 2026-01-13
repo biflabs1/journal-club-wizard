@@ -9,10 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { useJournalStore } from "@/lib/store";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useTheme } from "@/components/ThemeProvider";
 
 export default function LandingPage() {
   const router = useRouter();
   const { setArticleText, setPdfBlobUrl } = useJournalStore();
+  const { theme } = useTheme();
   
   const [articleInput, setArticleInput] = useState("");
   const [inputMode, setInputMode] = useState<"upload" | "paste" | "url">("upload");
@@ -145,7 +147,7 @@ export default function LandingPage() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.3, duration: 0.6 }}
-            className="text-sm text-zinc-500"
+            className={`text-sm ${theme === "dark" ? "text-zinc-500" : "text-slate-600"}`}
           >
             AI-guided critical appraisal for medical research
           </motion.p>
@@ -171,7 +173,9 @@ export default function LandingPage() {
                 className={`flex-1 h-9 rounded-md text-xs font-medium flex items-center justify-center gap-1.5 transition-colors ${
                   inputMode === mode
                     ? "bg-blue-600 text-white"
-                    : "bg-zinc-800/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-300"
+                    : theme === "dark"
+                      ? "bg-zinc-800/50 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-300"
+                      : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -192,19 +196,21 @@ export default function LandingPage() {
               className={`relative h-[180px] rounded-md flex flex-col items-center justify-center gap-2 transition-colors border ${
                 isDragging
                   ? "border-blue-500/50 bg-blue-500/5"
-                  : "border-zinc-700 bg-zinc-900/30 hover:border-zinc-600"
+                  : theme === "dark"
+                    ? "border-zinc-700 bg-zinc-900/30 hover:border-zinc-600"
+                    : "border-slate-300 bg-slate-50 hover:border-slate-400"
               }`}
             >
               {isLoading ? (
                 <div className="text-center">
                   <Loader2 className="w-6 h-6 text-blue-500 animate-spin mx-auto mb-2" />
-                  <p className="text-xs text-zinc-500">Extracting text...</p>
+                  <p className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>Extracting text...</p>
                 </div>
               ) : fileName ? (
                 <div className="text-center px-4">
                   <FileText className="w-6 h-6 text-blue-500 mx-auto mb-2" />
-                  <p className="text-sm font-medium text-zinc-200">{fileName}</p>
-                  <p className="text-xs text-zinc-500 mt-1">
+                  <p className={`text-sm font-medium ${theme === "dark" ? "text-zinc-200" : "text-slate-700"}`}>{fileName}</p>
+                  <p className={`text-xs mt-1 ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
                     {articleInput.length.toLocaleString()} characters
                   </p>
                   <button
@@ -213,15 +219,15 @@ export default function LandingPage() {
                       setArticleInput("");
                       pdfFileRef.current = null;
                     }}
-                    className="mt-2 text-xs text-zinc-600 hover:text-zinc-400 transition-colors"
+                    className={`mt-2 text-xs transition-colors ${theme === "dark" ? "text-zinc-600 hover:text-zinc-400" : "text-slate-500 hover:text-slate-700"}`}
                   >
                     Remove
                   </button>
                 </div>
               ) : (
                 <>
-                  <Upload className="w-5 h-5 text-zinc-500" />
-                  <p className="text-xs text-zinc-500">
+                  <Upload className={`w-5 h-5 ${theme === "dark" ? "text-zinc-500" : "text-slate-400"}`} />
+                  <p className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
                     Drop PDF here or click to browse
                   </p>
                   <input
@@ -242,10 +248,14 @@ export default function LandingPage() {
                 placeholder="Paste article text here..."
                 value={articleInput}
                 onChange={(e) => setArticleInput(e.target.value)}
-                className="flex-1 bg-zinc-900/30 border-zinc-700 hover:border-zinc-600 focus:border-zinc-500 rounded-md resize-none text-sm placeholder:text-zinc-600"
+                className={`flex-1 rounded-md resize-none text-sm ${
+                  theme === "dark"
+                    ? "bg-zinc-900/30 border-zinc-700 hover:border-zinc-600 focus:border-zinc-500 placeholder:text-zinc-600 text-zinc-200"
+                    : "bg-white border-slate-300 hover:border-slate-400 focus:border-blue-500 placeholder:text-slate-400 text-slate-800"
+                }`}
               />
               {articleInput && (
-                <p className="text-xs text-zinc-600 text-right mt-2">
+                <p className={`text-xs text-right mt-2 ${theme === "dark" ? "text-zinc-600" : "text-slate-500"}`}>
                   {articleInput.length.toLocaleString()} characters
                 </p>
               )}
@@ -261,7 +271,11 @@ export default function LandingPage() {
                     setUrlInput(e.target.value);
                     setUrlError(null);
                   }}
-                  className="flex-1 h-10 bg-zinc-900/30 border-zinc-700 hover:border-zinc-600 focus:border-zinc-500 rounded-md text-sm placeholder:text-zinc-600"
+                  className={`flex-1 h-10 rounded-md text-sm ${
+                    theme === "dark"
+                      ? "bg-zinc-900/30 border-zinc-700 hover:border-zinc-600 focus:border-zinc-500 placeholder:text-zinc-600 text-zinc-200"
+                      : "bg-white border-slate-300 hover:border-slate-400 focus:border-blue-500 placeholder:text-slate-400 text-slate-800"
+                  }`}
                 />
                 <Button
                   onClick={handleUrlFetch}
@@ -293,8 +307,8 @@ export default function LandingPage() {
 
               {!urlError && !articleInput && (
                 <div className="flex items-start gap-2">
-                  <AlertCircle className="w-3 h-3 text-zinc-600 mt-0.5 shrink-0" />
-                  <p className="text-[10px] text-zinc-600 leading-relaxed">
+                  <AlertCircle className={`w-3 h-3 mt-0.5 shrink-0 ${theme === "dark" ? "text-zinc-600" : "text-slate-400"}`} />
+                  <p className={`text-[10px] leading-relaxed ${theme === "dark" ? "text-zinc-600" : "text-slate-500"}`}>
                     URL extraction may not work for paywalled sites. For best results, upload the PDF.
                   </p>
                 </div>
@@ -317,8 +331,12 @@ export default function LandingPage() {
             whileTap={canStart ? { scale: 0.98 } : {}}
             className={`px-6 py-2.5 rounded-md font-medium text-sm flex items-center gap-2 transition-colors ${
               canStart
-                ? "bg-white text-zinc-900 hover:bg-zinc-200"
-                : "bg-zinc-800 text-zinc-600 cursor-not-allowed"
+                ? theme === "dark"
+                  ? "bg-white text-zinc-900 hover:bg-zinc-200"
+                  : "bg-blue-600 text-white hover:bg-blue-700"
+                : theme === "dark"
+                  ? "bg-zinc-800 text-zinc-600 cursor-not-allowed"
+                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
             }`}
           >
             {isStarting ? (

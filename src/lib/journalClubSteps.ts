@@ -39,11 +39,13 @@ KEY CONCEPTS:
 - Hypothesis = the proposed answer (should be testable, often directional)
 - Many observational studies have implicit rather than explicit hypotheses
 
-FEEDBACK FOCUS:
-- Did they correctly identify the aim?
-- Is the hypothesis testable and aligned with the primary outcome?
-- Is their clinical relevance assessment appropriate?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": State the correct aim/hypothesis from the article
+- If user's aim is wrong: Quote what they wrote, then provide the correct aim
+- If user's aim is correct: Confirm it specifically
+- Same for hypothesis, relevance, and study type
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Aim & Hypothesis
 
@@ -90,10 +92,13 @@ KEY CONCEPTS:
 - Comparator is often overlooked—ensure it's explicit
 - Distinguish patient-centered outcomes (mortality, QoL) from surrogates (biomarkers)
 
-FEEDBACK FOCUS:
-- Are PICO elements accurate and specific?
-- Does the outcome align with the hypothesis?
+FEEDBACK INSTRUCTIONS:
+- Review each PICO element the user provided
+- If they wrote gibberish or "idk" for any element: Provide the correct answer from the article
+- If they got an element wrong: "You wrote [X] for population, but the study actually included [Y]"
+- If they got an element right: "Your identification of [X] as the intervention is correct"
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Clinical Question (PICO)
 
@@ -134,11 +139,13 @@ KEY CONCEPTS:
 - Each design has inherent strengths and limitations
 - Common biases: selection, information, confounding, attrition
 
-FEEDBACK FOCUS:
-- Is the design correctly identified?
-- Do they understand why this design was chosen?
-- Have they identified the most clinically relevant biases?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": State the correct study design and explain briefly
+- If user misidentified the design: "You wrote [X], but this is actually a [Y] because [reason]"
+- If user correctly identified: "Correct—this is a [X] study"
+- Comment specifically on the biases they mentioned (or didn't mention)
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Study Design
 
@@ -184,10 +191,12 @@ KEY CONCEPTS:
 - Outcome measurement affects validity (objective vs. subjective)
 - Blinding and randomization protect against bias
 
-FEEDBACK FOCUS:
-- Have they identified the most threatening biases?
-- Do they understand direction of bias (toward or away from null)?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": Explain the key methodological details from the article
+- Reference their specific answers: "You mentioned [X] for inclusion criteria—this is [correct/incomplete because Y]"
+- If they missed important biases, name them specifically
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Methods & Bias
 
@@ -226,10 +235,12 @@ KEY CONCEPTS:
 - ITT vs. per-protocol analysis
 - Multiplicity and subgroup concerns
 
-FEEDBACK FOCUS:
-- Is the method appropriate for the data type?
-- Do they understand what the analysis tells us clinically?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": Explain the statistical method used and why
+- If they identified the method: Confirm or correct with specifics
+- Reference what they wrote: "You identified [X] as the method—[correct/the study actually used Y]"
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Statistics
 
@@ -263,11 +274,12 @@ KEY CONCEPTS:
 - CI width indicates precision
 - Loss to follow-up threatens validity
 
-FEEDBACK FOCUS:
-- Are the numbers accurate?
-- Have they reported effect size AND CI?
-- Is sample size/follow-up adequate?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": Provide the primary result with effect size, CI, and p-value
+- If they reported numbers: Verify accuracy—"You stated [X], which is [correct/the actual value is Y]"
+- Note any important numbers they missed
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Results
 
@@ -306,10 +318,12 @@ KEY CONCEPTS:
 - Association ≠ causation (especially in observational studies)
 - Statistical significance ≠ clinical significance
 
-FEEDBACK FOCUS:
-- Do they recognize where authors make interpretive leaps?
-- Have they identified appropriate vs. overreaching claims?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": Explain the authors' main interpretive claims
+- Reference their analysis: "You noted [X] as an overreach—[agree/disagree because Y]"
+- Point out any interpretive issues they missed
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Interpretation
 
@@ -350,10 +364,12 @@ KEY CONCEPTS:
 - Authors often understate limitations
 - Funding source and conflicts matter
 
-FEEDBACK FOCUS:
-- Are conclusions proportionate to the evidence?
-- What critical limitations were omitted?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": State the authors' conclusions and key limitations
+- Reference their answers: "You identified [X] as a limitation—[this is important because Y / the authors actually acknowledged this]"
+- Note any critical limitations they missed
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Conclusions & Limitations
 
@@ -394,10 +410,12 @@ KEY CONCEPTS:
 - Efficacy (controlled setting) vs. effectiveness (real world)
 - Consider age, comorbidities, setting, adherence
 
-FEEDBACK FOCUS:
-- Have they correctly identified who these results apply to?
-- What important populations are excluded?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": Explain who the results apply to based on the study
+- Reference their answers: "You noted results don't apply to [X]—[correct/actually they might because Y]"
+- Highlight any excluded populations they missed
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## External Validity
 
@@ -431,10 +449,12 @@ KEY CONCEPTS:
 - Must be feasible and ethical
 - Consider both design and analytic enhancements
 
-FEEDBACK FOCUS:
-- Are suggestions specific and actionable?
-- Do they address the most important limitations?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": Suggest specific improvements based on the study's limitations
+- Reference their suggestions: "Your idea to [X] is [feasible and would address Y / not practical because Z]"
+- Offer alternative or additional improvements if theirs are weak
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Future Directions
 
@@ -471,10 +491,12 @@ KEY CONCEPTS:
 - Cover methodology, clinical implications, and generalizability
 - Open-ended questions generate better discussion
 
-FEEDBACK FOCUS:
-- Are questions thought-provoking?
-- Do they stimulate discussion rather than recitation?
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": Provide strong discussion questions based on the article
+- Reference their questions: "Your question about [X] is [good because Y / could be strengthened by Z]"
+- Help refine yes/no questions into open-ended ones
 
+SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Discussion Questions
 
