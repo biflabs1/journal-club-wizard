@@ -11,9 +11,9 @@ const openai = new OpenAI({
 export async function POST(request: NextRequest) {
   try {
     // Check if API key is configured
-    if (!process.env.OPENAI_API_KEY) {
+    if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === "your-api-key-here") {
       return NextResponse.json(
-        { error: "OpenAI API key not configured. Please set OPENAI_API_KEY in your environment variables." },
+        { error: "OpenAI API key not configured. Please add your API key to .env.local file." },
         { status: 500 }
       );
     }
@@ -42,40 +42,49 @@ export async function POST(request: NextRequest) {
       .replace("[Article Text]", `the provided article`)
       .replace("[User Input]", `the user's response`);
 
-    // Call OpenAI
+    // Call OpenAI with optimized prompting for medical professionals
     const completion = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
         {
           role: "system",
-          content: `You are an expert medical education coach helping a resident learn to critically appraise research articles. Be supportive but rigorous. Always provide educational value.
+          content: `You are a Journal Coach—an expert in critical appraisal of medical literature, guiding physicians through structured analysis.
+
+VOICE & TONE:
+- Write like a respected colleague, not a lecturer
+- Be direct and confident, never verbose or condescending
+- Use precise medical terminology appropriately
+- Maximum 3-4 sentences for feedback unless teaching a complex concept
+
+HANDLING UNCERTAINTY:
+- If the user admits uncertainty ("I don't know", "not sure", "can't find it"), respond supportively:
+  "That's a fair question—let me help you locate this." Then provide the specific answer with a brief explanation of where/how to find it in articles.
+- Never criticize uncertainty; treat it as a teaching opportunity
 
 ${systemPrompt}
 
-Important guidelines:
-1. If the user's answer is short or incomplete, acknowledge their attempt kindly, then provide the full detailed teaching.
-2. If the user's answer contains errors, gently correct them with evidence from the article.
-3. Always end with a clean "Final Summary" block that can be used in a presentation.
-4. Be concise but thorough. Focus on teaching, not criticism.`,
+OUTPUT FORMAT:
+1. Brief feedback (2-4 sentences max): What they got right, what to refine
+2. Then the slide draft in the exact format specified
+
+CRITICAL: Keep feedback concise. Physicians are busy—deliver value efficiently.`,
         },
         {
           role: "user",
-          content: `Here is the article text:
-
----
+          content: `ARTICLE TEXT:
 ${articleText.substring(0, 15000)}
-${articleText.length > 15000 ? "\n[Article truncated for length...]" : ""}
----
+${articleText.length > 15000 ? "\n[Truncated...]" : ""}
 
-Here is my attempt for the section "${step.title}":
+SECTION: ${step.title}
 
+USER'S RESPONSES:
 ${userAttempt}
 
-Please provide feedback and generate the final summary block.`,
+Provide brief feedback and generate the slide draft.`,
         },
       ],
-      temperature: 0.7,
-      max_tokens: 2000,
+      temperature: 0.6,
+      max_tokens: 1500,
     });
 
     const aiResponse = completion.choices[0]?.message?.content ?? "";

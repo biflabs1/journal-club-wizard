@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { useJournalStore } from "@/lib/store";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export default function LandingPage() {
   const router = useRouter();
@@ -18,12 +19,13 @@ export default function LandingPage() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
   
   const pdfFileRef = useRef<File | null>(null);
 
-  const canStart = articleInput.trim().length > 0;
+  const canStart = articleInput.trim().length > 0 && !isStarting;
 
   const handleFileUpload = useCallback(async (file: File) => {
     if (!file.name.toLowerCase().endsWith(".pdf")) {
@@ -98,7 +100,11 @@ export default function LandingPage() {
     [handleFileUpload]
   );
 
-  const handleStart = () => {
+  const handleStart = async () => {
+    if (isStarting) return;
+    setIsStarting(true);
+    
+    // Prepare data synchronously
     if (pdfFileRef.current) {
       const blobUrl = URL.createObjectURL(pdfFileRef.current);
       setPdfBlobUrl(blobUrl);
@@ -107,32 +113,49 @@ export default function LandingPage() {
     }
     
     setArticleText(articleInput.trim(), fileName ?? undefined);
+    
+    // Navigate immediately
     router.push("/workspace");
   };
 
   return (
     <div className="min-h-screen bg-void">
-      <div className="relative z-10 container mx-auto px-4 py-24 max-w-lg">
+      {/* Theme Toggle */}
+      <div className="absolute top-4 right-4 z-20">
+        <ThemeToggle />
+      </div>
+      
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.8, ease: "easeOut" }}
+        className="relative z-10 container mx-auto px-4 py-24 max-w-lg"
+      >
         {/* Hero */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          initial={{ opacity: 0, y: 30, filter: "blur(10px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           className="text-center mb-10"
         >
           <h1 className="text-3xl font-semibold tracking-tight mb-3 title-glow">
             Journal Club Wizard
           </h1>
-          <p className="text-sm text-zinc-500">
+          <motion.p 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ delay: 0.3, duration: 0.6 }}
+            className="text-sm text-zinc-500"
+          >
             AI-guided critical appraisal for medical research
-          </p>
+          </motion.p>
         </motion.div>
 
         {/* Main Card */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.5 }}
+          initial={{ opacity: 0, y: 40, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ delay: 0.2, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           className="glass-panel rounded-lg p-5"
         >
           {/* Mode Toggle */}
@@ -157,7 +180,7 @@ export default function LandingPage() {
             ))}
           </div>
 
-          {/* Input Area */}
+          {/* Input Area - Consistent height across all modes */}
           {inputMode === "upload" ? (
             <div
               onDragOver={(e) => {
@@ -166,7 +189,7 @@ export default function LandingPage() {
               }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-              className={`relative min-h-[160px] rounded-md flex flex-col items-center justify-center gap-2 transition-colors border ${
+              className={`relative h-[180px] rounded-md flex flex-col items-center justify-center gap-2 transition-colors border ${
                 isDragging
                   ? "border-blue-500/50 bg-blue-500/5"
                   : "border-zinc-700 bg-zinc-900/30 hover:border-zinc-600"
@@ -214,21 +237,21 @@ export default function LandingPage() {
               )}
             </div>
           ) : inputMode === "paste" ? (
-            <div className="space-y-2">
+            <div className="h-[180px] flex flex-col">
               <Textarea
                 placeholder="Paste article text here..."
                 value={articleInput}
                 onChange={(e) => setArticleInput(e.target.value)}
-                className="min-h-[160px] bg-zinc-900/30 border-zinc-700 hover:border-zinc-600 focus:border-zinc-500 rounded-md resize-none text-sm placeholder:text-zinc-600"
+                className="flex-1 bg-zinc-900/30 border-zinc-700 hover:border-zinc-600 focus:border-zinc-500 rounded-md resize-none text-sm placeholder:text-zinc-600"
               />
               {articleInput && (
-                <p className="text-xs text-zinc-600 text-right">
+                <p className="text-xs text-zinc-600 text-right mt-2">
                   {articleInput.length.toLocaleString()} characters
                 </p>
               )}
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="h-[180px] flex flex-col justify-center space-y-3">
               <div className="flex gap-2">
                 <Input
                   type="url"
@@ -268,37 +291,50 @@ export default function LandingPage() {
                 </div>
               )}
 
-              <div className="flex items-start gap-2 pt-1">
-                <AlertCircle className="w-3 h-3 text-zinc-600 mt-0.5 shrink-0" />
-                <p className="text-[10px] text-zinc-600 leading-relaxed">
-                  URL extraction may not work for paywalled sites. For best results, upload the PDF.
-                </p>
-              </div>
+              {!urlError && !articleInput && (
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-3 h-3 text-zinc-600 mt-0.5 shrink-0" />
+                  <p className="text-[10px] text-zinc-600 leading-relaxed">
+                    URL extraction may not work for paywalled sites. For best results, upload the PDF.
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </motion.div>
 
         {/* Start Button */}
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.2, duration: 0.4 }}
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
           className="flex justify-center pt-6"
         >
-          <button
+          <motion.button
             onClick={handleStart}
             disabled={!canStart}
+            whileHover={canStart ? { scale: 1.02 } : {}}
+            whileTap={canStart ? { scale: 0.98 } : {}}
             className={`px-6 py-2.5 rounded-md font-medium text-sm flex items-center gap-2 transition-colors ${
               canStart
                 ? "bg-white text-zinc-900 hover:bg-zinc-200"
                 : "bg-zinc-800 text-zinc-600 cursor-not-allowed"
             }`}
           >
-            Start Appraisal
-            <ArrowRight className="w-4 h-4" />
-          </button>
+            {isStarting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Loading...
+              </>
+            ) : (
+              <>
+                Start Appraisal
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </motion.button>
         </motion.div>
-      </div>
+      </motion.div>
     </div>
   );
 }

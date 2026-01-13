@@ -21,6 +21,8 @@ export interface SubStep {
   id: string;
   question: string;
   placeholder: string;
+  /** If provided, renders as multiple choice instead of text input */
+  options?: string[];
 }
 
 /** A single pedagogical step in the journal club workflow */

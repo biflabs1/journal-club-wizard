@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant light (&:is(.light *));
 
 @theme inline {
   --color-background: var(--background);
@@ -15,17 +16,21 @@
   --foreground: #171717;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #09090b;
-    --foreground: #ededed;
-  }
+.dark {
+  --background: #09090b;
+  --foreground: #ededed;
+}
+
+.light {
+  --background: #f8fafc;
+  --foreground: #0f172a;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 /* ============================================
@@ -104,6 +109,10 @@ body {
   position: relative;
 }
 
+.light .bg-void {
+  background: #f1f5f9;
+}
+
 .bg-void::before {
   content: '';
   position: fixed;
@@ -113,6 +122,12 @@ body {
     radial-gradient(ellipse 80% 60% at 20% 90%, rgba(100, 116, 139, 0.05) 0%, transparent 50%);
   pointer-events: none;
   z-index: 0;
+}
+
+.light .bg-void::before {
+  background: 
+    radial-gradient(ellipse 100% 80% at 70% 10%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
+    radial-gradient(ellipse 80% 60% at 20% 90%, rgba(100, 116, 139, 0.08) 0%, transparent 50%);
 }
 
 .bg-void > * {
@@ -127,6 +142,11 @@ body {
   backdrop-filter: blur(8px);
 }
 
+.light .glass-panel {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #e2e8f0;
+}
+
 /* Title styling - subtle gradient, no glow */
 .title-glow {
   background: linear-gradient(135deg, #ffffff 0%, #94a3b8 50%, #ffffff 100%);
@@ -135,6 +155,14 @@ body {
   background-clip: text;
   color: transparent;
   animation: titleShimmer 8s ease-in-out infinite;
+}
+
+.light .title-glow {
+  background: linear-gradient(135deg, #1e293b 0%, #3b82f6 50%, #1e293b 100%);
+  background-size: 200% 200%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 @keyframes titleShimmer {
@@ -154,6 +182,10 @@ body {
   background: #050507;
 }
 
+.light .bg-workspace {
+  background: #f1f5f9;
+}
+
 /* Unified workspace card */
 .workspace-card {
   background: #0f0f11;
@@ -161,11 +193,22 @@ body {
   border-radius: 0.5rem;
 }
 
+.light .workspace-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
 /* Slide draft card - the jewel */
 .slide-draft-card {
   background: #111113;
   border: 1px solid #3f3f46;
   border-radius: 0.5rem;
+}
+
+.light .slide-draft-card {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
 }
 
 /* Input focus state - clean border, no glow */
@@ -234,6 +277,20 @@ body {
   cursor: not-allowed;
 }
 
+.light .btn-primary {
+  background: #1e293b;
+  color: #ffffff;
+}
+
+.light .btn-primary:hover:not(:disabled) {
+  background: #334155;
+}
+
+.light .btn-primary:disabled {
+  background: #e2e8f0;
+  color: #94a3b8;
+}
+
 .btn-secondary {
   background: transparent;
   color: #a1a1aa;
@@ -246,6 +303,16 @@ body {
 .btn-secondary:hover {
   background: #18181b;
   color: #fafafa;
+}
+
+.light .btn-secondary {
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.light .btn-secondary:hover {
+  background: #f1f5f9;
+  color: #1e293b;
 }
 
 /* Scrollbar styling */
@@ -315,4 +382,102 @@ iframe {
   margin-top: 0.125rem;
   margin-bottom: 0.125rem;
   font-size: 0.8125rem;
+}
+
+/* Light mode prose */
+.light .prose-clinical {
+  --tw-prose-body: #334155;
+  --tw-prose-headings: #0f172a;
+  --tw-prose-bold: #0f172a;
+  --tw-prose-bullets: #64748b;
+}
+
+.light .prose-clinical h2 {
+  color: #0f172a;
+}
+
+.light .prose-clinical p {
+  color: #334155;
+}
+
+.light .prose-clinical strong {
+  color: #0f172a;
+}
+
+.light .prose-clinical li {
+  color: #334155;
+}
+
+/* Light mode for workspace header and elements */
+.light header {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: #e2e8f0 !important;
+}
+
+.light .border-zinc-800 {
+  border-color: #e2e8f0;
+}
+
+.light .border-zinc-700 {
+  border-color: #cbd5e1;
+}
+
+.light .bg-zinc-950\/90 {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.light .bg-zinc-950\/50 {
+  background: rgba(248, 250, 252, 0.9);
+}
+
+.light .bg-zinc-900\/50 {
+  background: rgba(241, 245, 249, 0.8);
+}
+
+.light .bg-zinc-900\/30 {
+  background: rgba(248, 250, 252, 0.6);
+}
+
+.light .bg-zinc-800\/50 {
+  background: rgba(226, 232, 240, 0.5);
+}
+
+.light .text-zinc-100 {
+  color: #0f172a;
+}
+
+.light .text-zinc-200 {
+  color: #1e293b;
+}
+
+.light .text-zinc-300 {
+  color: #334155;
+}
+
+.light .text-zinc-400 {
+  color: #475569;
+}
+
+.light .text-zinc-500 {
+  color: #64748b;
+}
+
+.light .text-zinc-600 {
+  color: #475569;
+}
+
+.light .text-white {
+  color: #0f172a;
+}
+
+.light .hover\:bg-zinc-800:hover {
+  background: #e2e8f0;
+}
+
+.light .hover\:bg-zinc-700\/50:hover {
+  background: rgba(203, 213, 225, 0.5);
+}
+
+.light .pdf-viewer-container {
+  background: #f1f5f9;
 }

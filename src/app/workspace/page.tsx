@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
@@ -9,7 +9,7 @@ import {
   ChevronRight,
   Send,
   FileText,
-  Bot,
+  GraduationCap,
   CheckCircle2,
   Circle,
   Loader2,
@@ -19,25 +19,27 @@ import {
   PanelLeftOpen,
   PanelLeftClose,
   ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useJournalStore } from "@/lib/store";
 import { JOURNAL_CLUB_STEPS, TOTAL_STEPS } from "@/lib/journalClubSteps";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 // Extract article title from text (usually the first substantial line)
 function extractArticleTitle(text: string): string {
   const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
   
-  // Look for a title-like line (usually near the beginning, substantial but not too long)
   for (let i = 0; i < Math.min(10, lines.length); i++) {
     const line = lines[i];
-    // Skip lines that look like headers, dates, journal names
     if (line.length > 20 && line.length < 200 && 
-        !line.match(/^\d{4}/) && // Not a year
-        !line.match(/^(JAMA|BMJ|Lancet|NEJM)/i) && // Not journal name
-        !line.match(/^(doi|http|www)/i) && // Not URL/DOI
-        !line.match(/^(original|research|article|investigation)/i)) { // Not article type
+        !line.match(/^\d{4}/) &&
+        !line.match(/^(JAMA|BMJ|Lancet|NEJM)/i) &&
+        !line.match(/^(doi|http|www)/i) &&
+        !line.match(/^(original|research|article|investigation)/i)) {
       return line.length > 80 ? line.substring(0, 77) + "..." : line;
     }
   }
@@ -70,6 +72,9 @@ export default function WorkspacePage() {
   const [slideDraft, setSlideDraft] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [isPdfVisible, setIsPdfVisible] = useState(false);
+  const [isSectionsOpen, setIsSectionsOpen] = useState(false);
+  
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const currentStep = JOURNAL_CLUB_STEPS[currentStepIndex];
   const currentSubStep = currentStep?.subSteps[currentSubStepIndex];
@@ -81,13 +86,11 @@ export default function WorkspacePage() {
     (s) => s.stepId === currentStep?.id
   );
 
-  // Extract article title
   const articleTitle = useMemo(() => {
     if (!articleText) return "Article";
     return extractArticleTitle(articleText);
   }, [articleText]);
 
-  // Calculate overall progress percentage
   const progressPercentage = useMemo(() => {
     return Math.round((completedSections.length / TOTAL_STEPS) * 100);
   }, [completedSections.length]);
@@ -111,20 +114,22 @@ export default function WorkspacePage() {
     setCurrentAnswer("");
   }, [currentStepIndex, completedSection]);
 
-  // Load answer for current substep
+  // Load answer for current substep and auto-focus
   useEffect(() => {
     if (currentSubStep && currentSubStepAnswers[currentSubStep.id]) {
       setCurrentAnswer(currentSubStepAnswers[currentSubStep.id]);
     } else {
       setCurrentAnswer("");
     }
+    // Auto-focus the textarea when question changes
+    setTimeout(() => {
+      textareaRef.current?.focus();
+    }, 100);
   }, [currentSubStepIndex, currentSubStep, currentSubStepAnswers]);
 
-  // Handle next substep or submit
   const handleNext = async () => {
     if (!currentAnswer.trim() || !currentSubStep) return;
 
-    // Save current answer
     setSubStepAnswer(currentSubStep.id, currentAnswer.trim());
 
     if (isLastSubStep) {
@@ -162,12 +167,16 @@ export default function WorkspacePage() {
         }),
       });
 
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Analysis failed");
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        throw new Error("Server error: Please ensure your OpenAI API key is configured in .env.local");
       }
 
       const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Analysis failed");
+      }
 
       const slideMatch = data.assistantMessage.match(/---SLIDE DRAFT---([\s\S]*?)---END SLIDE---/);
       const extractedSlide = slideMatch ? slideMatch[1].trim() : null;
@@ -213,17 +222,13 @@ export default function WorkspacePage() {
 
   const handleBack = () => {
     if (currentSubStepIndex > 0) {
-      // Save current answer before going back
       if (currentAnswer.trim()) {
         setSubStepAnswer(currentSubStep!.id, currentAnswer.trim());
       }
       setCurrentSubStepIndex(currentSubStepIndex - 1);
     } else if (currentStepIndex > 0) {
-      // Go to previous step's last sub-step
       clearCurrentSubStepAnswers();
-      const prevStep = JOURNAL_CLUB_STEPS[currentStepIndex - 1];
       setCurrentStepIndex(currentStepIndex - 1);
-      // Will load to sub-step 0 by default, but we could go to last if needed
     }
   };
 
@@ -238,7 +243,6 @@ export default function WorkspacePage() {
   };
 
   const navigateToSubStep = (subStepIdx: number) => {
-    // Save current answer first
     if (currentAnswer.trim() && currentSubStep) {
       setSubStepAnswer(currentSubStep.id, currentAnswer.trim());
     }
@@ -273,7 +277,6 @@ export default function WorkspacePage() {
           </Button>
           <div className="h-4 w-px bg-zinc-800 shrink-0" />
           
-          {/* PDF Toggle Button */}
           <Button
             variant="ghost"
             size="sm"
@@ -294,20 +297,85 @@ export default function WorkspacePage() {
           </span>
         </div>
 
-        {/* Progress Bar */}
-        <div className="flex items-center gap-4 shrink-0">
-          <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-zinc-300">
-              {completedSections.length} of {TOTAL_STEPS} sections
-            </span>
-            <div className="w-40 h-2 bg-zinc-800 rounded-full overflow-hidden">
-              <motion.div
-                className="h-full bg-blue-500 rounded-full"
-                initial={{ width: 0 }}
-                animate={{ width: `${progressPercentage}%` }}
-                transition={{ duration: 0.3 }}
-              />
-            </div>
+        {/* Progress & Sections Dropdown */}
+        <div className="flex items-center gap-3 shrink-0">
+          {/* Theme Toggle */}
+          <ThemeToggle />
+          
+          {/* Sections Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setIsSectionsOpen(!isSectionsOpen)}
+              className="flex items-center gap-2 h-8 px-3 rounded-md bg-zinc-800/50 hover:bg-zinc-800 text-zinc-300 text-sm transition-colors"
+            >
+              <span className="font-medium">{completedSections.length}/{TOTAL_STEPS}</span>
+              <div className="w-16 h-1.5 bg-zinc-700 rounded-full overflow-hidden">
+                <motion.div
+                  className="h-full bg-blue-500 rounded-full"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${progressPercentage}%` }}
+                  transition={{ duration: 0.3 }}
+                />
+              </div>
+              <ChevronDown className={`w-4 h-4 transition-transform ${isSectionsOpen ? 'rotate-180' : ''}`} />
+            </button>
+            
+            {/* Dropdown Menu */}
+            <AnimatePresence>
+              {isSectionsOpen && (
+                <>
+                  <div 
+                    className="fixed inset-0 z-40" 
+                    onClick={() => setIsSectionsOpen(false)}
+                  />
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.15 }}
+                    className="absolute right-0 top-full mt-2 w-72 bg-zinc-900 border border-zinc-700 rounded-lg shadow-xl z-50 overflow-hidden"
+                  >
+                    <div className="p-2 border-b border-zinc-800">
+                      <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider px-2">
+                        All Sections
+                      </p>
+                    </div>
+                    <ScrollArea className="max-h-80">
+                      <div className="p-1">
+                        {JOURNAL_CLUB_STEPS.map((step, idx) => {
+                          const completed = completedSections.some(s => s.stepId === step.id);
+                          const isCurrent = idx === currentStepIndex;
+                          return (
+                            <button
+                              key={step.id}
+                              onClick={() => {
+                                clearCurrentSubStepAnswers();
+                                setCurrentStepIndex(idx);
+                                setIsSectionsOpen(false);
+                              }}
+                              className={`w-full flex items-center gap-2.5 p-2.5 rounded-md text-left transition-colors ${
+                                isCurrent
+                                  ? "bg-blue-600/20 text-blue-100"
+                                  : "hover:bg-zinc-800 text-zinc-300"
+                              }`}
+                            >
+                              {completed ? (
+                                <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                              ) : (
+                                <Circle className={`w-4 h-4 shrink-0 ${isCurrent ? 'text-blue-400' : 'text-zinc-600'}`} />
+                              )}
+                              <span className="text-sm font-medium truncate">
+                                {idx + 1}. {step.shortDescription}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </ScrollArea>
+                  </motion.div>
+                </>
+              )}
+            </AnimatePresence>
           </div>
           
           {allCompleted && (
@@ -372,8 +440,8 @@ export default function WorkspacePage() {
           )}
         </AnimatePresence>
 
-        {/* Center Panel - Active Workspace */}
-        <div className="flex-1 flex flex-col overflow-hidden min-w-[400px]">
+        {/* Center Panel - Active Workspace (Now Full Width) */}
+        <div className="flex-1 flex flex-col overflow-hidden">
           {/* Step Navigation */}
           <div className="h-14 px-4 border-b border-zinc-800 flex items-center justify-between shrink-0 bg-zinc-950/50">
             <Button
@@ -406,251 +474,241 @@ export default function WorkspacePage() {
             </Button>
           </div>
 
-          {/* Workspace Content */}
-          <div className="flex-1 overflow-auto p-4">
-            <div className="max-w-xl mx-auto">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={`${currentStepIndex}-${currentSubStepIndex}`}
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -20 }}
-                  transition={{ duration: 0.2 }}
-                  className="workspace-card overflow-hidden"
-                >
-                  {/* Sub-step Progress - Clickable */}
-                  <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
-                    <span className="text-sm font-medium text-zinc-400">
-                      Question {currentSubStepIndex + 1} of {totalSubSteps}
-                    </span>
-                    <div className="flex gap-1.5">
-                      {currentStep?.subSteps.map((sub, idx) => {
-                        const hasAnswer = Boolean(currentSubStepAnswers[sub.id]);
-                        const isCurrent = idx === currentSubStepIndex;
-                        return (
-                          <button
-                            key={idx}
-                            onClick={() => navigateToSubStep(idx)}
-                            className={`w-2 h-2 rounded-full transition-all ${
-                              hasAnswer && !isCurrent
-                                ? "bg-slate-500"
-                                : isCurrent
-                                ? "bg-blue-500 ring-2 ring-blue-500/30"
-                                : "bg-zinc-700 hover:bg-zinc-600"
-                            }`}
-                            title={`Question ${idx + 1}`}
-                          />
-                        );
-                      })}
+          {/* Workspace Content - Single Column */}
+          <ScrollArea className="flex-1">
+            <div className="p-6 max-w-2xl mx-auto space-y-4">
+              {/* Question Card */}
+              <motion.div
+                key={`${currentStepIndex}-${currentSubStepIndex}`}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2 }}
+                className="workspace-card overflow-hidden"
+              >
+                {/* Sub-step Progress */}
+                <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
+                  <span className="text-sm font-medium text-zinc-400">
+                    Question {currentSubStepIndex + 1} of {totalSubSteps}
+                  </span>
+                  <div className="flex gap-1.5">
+                    {currentStep?.subSteps.map((sub, idx) => {
+                      const hasAnswer = Boolean(currentSubStepAnswers[sub.id]);
+                      const isCurrent = idx === currentSubStepIndex;
+                      return (
+                        <button
+                          key={idx}
+                          onClick={() => navigateToSubStep(idx)}
+                          className={`w-2 h-2 rounded-full transition-all ${
+                            hasAnswer && !isCurrent
+                              ? "bg-green-500"
+                              : isCurrent
+                              ? "bg-blue-500 ring-2 ring-blue-500/30"
+                              : "bg-zinc-700 hover:bg-zinc-600"
+                          }`}
+                          title={`Question ${idx + 1}`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Question */}
+                <div className="p-4 border-b border-zinc-800">
+                  <p className="text-base font-medium text-zinc-100 leading-relaxed">
+                    {currentSubStep?.question}
+                  </p>
+                </div>
+
+                {/* Input */}
+                <div className="p-4">
+                  {currentSubStep?.options ? (
+                    <div className="space-y-2">
+                      {currentSubStep.options.map((option) => (
+                        <button
+                          key={option}
+                          onClick={() => setCurrentAnswer(option)}
+                          disabled={isAnalyzing}
+                          className={`w-full p-3 rounded-md text-sm text-left transition-all ${
+                            currentAnswer === option
+                              ? "bg-blue-600/20 border-blue-500 text-blue-100 border"
+                              : "bg-zinc-900/50 border border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:bg-zinc-800/50"
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                              currentAnswer === option
+                                ? "border-blue-500 bg-blue-500"
+                                : "border-zinc-500"
+                            }`}>
+                              {currentAnswer === option && (
+                                <div className="w-2 h-2 rounded-full bg-white" />
+                              )}
+                            </div>
+                            {option}
+                          </div>
+                        </button>
+                      ))}
                     </div>
-                  </div>
-
-                  {/* Question */}
-                  <div className="p-4 border-b border-zinc-800">
-                    <p className="text-base font-medium text-zinc-100 leading-relaxed">
-                      {currentSubStep?.question}
-                    </p>
-                  </div>
-
-                  {/* Input */}
-                  <div className="p-4">
+                  ) : (
                     <textarea
+                      ref={textareaRef}
                       value={currentAnswer}
                       onChange={(e) => setCurrentAnswer(e.target.value)}
                       onKeyDown={handleKeyDown}
                       disabled={isAnalyzing}
                       placeholder={currentSubStep?.placeholder || "Enter your response..."}
-                      className="w-full min-h-[120px] p-3 rounded-md resize-none text-sm
-                        bg-zinc-900/50 border border-zinc-700 text-zinc-200
+                      className="w-full min-h-[100px] p-3 rounded-md resize-none text-sm
+                        bg-zinc-900/50 border border-zinc-700 text-zinc-200 dark:bg-zinc-900/50 dark:border-zinc-700 dark:text-zinc-200
                         placeholder:text-zinc-500
                         focus:border-zinc-500 focus:outline-none
                         transition-colors"
                     />
-                    
-                    <div className="mt-3 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        {/* Back Button - Always visible */}
-                        <button
-                          onClick={handleBack}
-                          disabled={isFirstSubStep && currentStepIndex === 0}
-                          className={`btn-secondary text-xs h-8 px-3 flex items-center gap-1 ${
-                            isFirstSubStep && currentStepIndex === 0
-                              ? "opacity-50 cursor-not-allowed"
-                              : ""
-                          }`}
-                        >
-                          <ArrowLeft className="w-3.5 h-3.5" />
-                          Back
-                        </button>
-                        <span className="text-xs text-zinc-500">
-                          Enter to continue
-                        </span>
-                      </div>
-
+                  )}
+                  
+                  <div className="mt-3 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
                       <button
-                        onClick={handleNext}
-                        disabled={!currentAnswer.trim() || isAnalyzing}
-                        className="btn-primary text-sm h-9 px-4 flex items-center gap-2"
+                        onClick={handleBack}
+                        disabled={isFirstSubStep && currentStepIndex === 0}
+                        className={`btn-secondary text-xs h-8 px-3 flex items-center gap-1 ${
+                          isFirstSubStep && currentStepIndex === 0
+                            ? "opacity-50 cursor-not-allowed"
+                            : ""
+                        }`}
                       >
-                        {isAnalyzing ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                            Analyzing...
-                          </>
-                        ) : isLastSubStep ? (
-                          <>
-                            <Send className="w-4 h-4" />
-                            Submit for Analysis
-                          </>
-                        ) : (
-                          <>
-                            Next
-                            <ChevronRight className="w-4 h-4" />
-                          </>
-                        )}
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        Back
                       </button>
+                      <span className="text-xs text-zinc-500">
+                        Enter to continue
+                      </span>
                     </div>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
 
-            </div>
-          </div>
-        </div>
-
-        {/* Right Panel - AI Coach */}
-        <div className="w-[320px] border-l border-zinc-800 flex flex-col shrink-0 bg-zinc-950/30">
-          <div className="h-10 px-3 border-b border-zinc-800 flex items-center shrink-0">
-            <span className="text-xs font-medium text-zinc-400 flex items-center gap-2">
-              <Bot className="w-3.5 h-3.5 text-blue-500" />
-              AI Coach
-            </span>
-          </div>
-
-          <ScrollArea className="flex-1">
-            <div className="p-3 space-y-3">
-              {/* Slide Draft Card */}
-              {slideDraft && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="slide-draft-card overflow-hidden"
-                >
-                  <div className="px-3 py-2 border-b border-zinc-700 flex items-center justify-between bg-zinc-900/50">
-                    <span className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">
-                      Slide Draft
-                    </span>
                     <button
-                      onClick={handleCopy}
-                      className="text-zinc-500 hover:text-zinc-300 transition-colors p-1"
-                      title="Copy to clipboard"
+                      onClick={handleNext}
+                      disabled={!currentAnswer.trim() || isAnalyzing}
+                      className="btn-primary text-sm h-9 px-4 flex items-center gap-2"
                     >
-                      {copied ? (
-                        <Check className="w-3.5 h-3.5 text-green-500" />
+                      {isAnalyzing ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Analyzing...
+                        </>
+                      ) : isLastSubStep ? (
+                        <>
+                          <Send className="w-4 h-4" />
+                          Submit for Analysis
+                        </>
                       ) : (
-                        <Copy className="w-3.5 h-3.5" />
+                        <>
+                          Next
+                          <ChevronRight className="w-4 h-4" />
+                        </>
                       )}
                     </button>
                   </div>
-                  <div className="p-3">
-                    <div className="prose-clinical text-xs">
-                      <ReactMarkdown>{slideDraft}</ReactMarkdown>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
+                </div>
+              </motion.div>
 
-              {/* Coach Feedback */}
+              {/* Coach Response - Slides up from below */}
               <AnimatePresence mode="wait">
-                {isAnalyzing ? (
+                {isAnalyzing && (
                   <motion.div
-                    key="loading"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="py-8 text-center"
+                    key="analyzing"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    transition={{ duration: 0.3 }}
+                    className="workspace-card p-8 text-center"
                   >
-                    <Loader2 className="w-5 h-5 text-blue-500 animate-spin mx-auto mb-2" />
-                    <p className="text-xs text-zinc-500">Analyzing...</p>
+                    <Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto mb-3" />
+                    <p className="text-sm text-zinc-400">Analyzing your responses...</p>
                   </motion.div>
-                ) : currentAiResponse ? (
-                  <motion.div
-                    key="feedback"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                  >
-                    <div className="pt-2">
-                      <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
-                        Feedback
-                      </p>
-                      <div className="text-sm text-zinc-300 leading-relaxed whitespace-pre-wrap">
-                        {currentAiResponse}
-                      </div>
-                    </div>
+                )}
 
-                    {currentStepIndex < TOTAL_STEPS - 1 && (
-                      <div className="mt-4 pt-3 border-t border-zinc-800">
-                        <button
-                          onClick={() => navigateStep("next")}
-                          className="w-full btn-secondary text-xs h-8 flex items-center justify-center gap-1"
-                        >
-                          Next Section
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+                {!isAnalyzing && (slideDraft || currentAiResponse) && (
+                  <motion.div
+                    key="response"
+                    initial={{ opacity: 0, y: 30 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                    className="space-y-4"
+                  >
+                    {/* Slide Draft Card */}
+                    {slideDraft && (
+                      <div className="slide-draft-card overflow-hidden">
+                        <div className="px-4 py-3 border-b border-zinc-700 flex items-center justify-between bg-zinc-900/50">
+                          <span className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                            <Sparkles className="w-4 h-4 text-blue-400" />
+                            Slide Draft
+                          </span>
+                          <button
+                            onClick={handleCopy}
+                            className="text-zinc-400 hover:text-zinc-200 transition-colors p-1.5 rounded hover:bg-zinc-800"
+                            title="Copy to clipboard"
+                          >
+                            {copied ? (
+                              <Check className="w-4 h-4 text-green-500" />
+                            ) : (
+                              <Copy className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
+                        <div className="p-4">
+                          <div className="prose-clinical text-sm">
+                            <ReactMarkdown>{slideDraft}</ReactMarkdown>
+                          </div>
+                        </div>
                       </div>
                     )}
-                  </motion.div>
-                ) : (
-                  <motion.div
-                    key="placeholder"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="py-8 text-center"
-                  >
-                    <Bot className="w-8 h-8 mx-auto mb-2 text-zinc-700" />
-                    <p className="text-xs text-zinc-600">
-                      Complete all questions to receive feedback
-                    </p>
+
+                    {/* Coach Feedback */}
+                    {currentAiResponse && (
+                      <div className="workspace-card overflow-hidden">
+                        <div className="px-4 py-3 border-b border-zinc-800 bg-zinc-900/30">
+                          <span className="text-sm font-semibold text-zinc-200 flex items-center gap-2">
+                            <GraduationCap className="w-4 h-4 text-blue-400" />
+                            Journal Coach
+                          </span>
+                        </div>
+                        <div className="p-4">
+                          <div className="prose-clinical text-sm">
+                            <ReactMarkdown>{currentAiResponse}</ReactMarkdown>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Prominent Next Section Button */}
+                    {currentStepIndex < TOTAL_STEPS - 1 && (
+                      <motion.button
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: 0.2 }}
+                        onClick={() => navigateStep("next")}
+                        className="w-full py-4 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-medium text-base flex items-center justify-center gap-2 transition-colors"
+                      >
+                        Continue to Next Section
+                        <ArrowRight className="w-5 h-5" />
+                      </motion.button>
+                    )}
+
+                    {currentStepIndex === TOTAL_STEPS - 1 && allCompleted && (
+                      <motion.button
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: 0.2 }}
+                        onClick={() => router.push("/export")}
+                        className="w-full py-4 rounded-lg bg-green-600 hover:bg-green-500 text-white font-medium text-base flex items-center justify-center gap-2 transition-colors"
+                      >
+                        Export Your Appraisal
+                        <Download className="w-5 h-5" />
+                      </motion.button>
+                    )}
                   </motion.div>
                 )}
               </AnimatePresence>
-
-              {/* Progress List */}
-              <div className="pt-3 border-t border-zinc-800">
-                <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-2">
-                  Sections
-                </p>
-                <div className="space-y-0.5">
-                  {JOURNAL_CLUB_STEPS.map((step, idx) => {
-                    const completed = completedSections.some(s => s.stepId === step.id);
-                    const isCurrent = idx === currentStepIndex;
-                    return (
-                      <button
-                        key={step.id}
-                        onClick={() => {
-                          clearCurrentSubStepAnswers();
-                          setCurrentStepIndex(idx);
-                        }}
-                        className={`w-full flex items-center gap-2 p-1.5 rounded text-left transition-colors ${
-                          isCurrent
-                            ? "bg-zinc-800/50 text-zinc-100"
-                            : "hover:bg-zinc-800/30 text-zinc-400"
-                        }`}
-                      >
-                        {completed ? (
-                          <CheckCircle2 className="w-4 h-4 text-blue-500 shrink-0" />
-                        ) : (
-                          <Circle className="w-4 h-4 shrink-0" />
-                        )}
-                        <span className="text-xs font-medium truncate">
-                          {idx + 1}. {step.shortDescription}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
           </ScrollArea>
         </div>

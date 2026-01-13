@@ -29,34 +29,31 @@ export const JOURNAL_CLUB_STEPS: readonly JournalClubStep[] = [
         id: "study-type",
         question: "Is this study hypothesis-testing, exploratory, or descriptive?",
         placeholder: "This study is best described as...",
+        options: ["Hypothesis-testing", "Exploratory", "Descriptive"],
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach. The user is a medical resident learning critical appraisal.
+    aiSystemPrompt: `TASK: Evaluate understanding of aim vs. hypothesis distinction.
 
-TEACHING TASK:
-1. Confirm if user correctly differentiates between aim (the question) and hypothesis (the proposed answer)
-2. Refine hypothesis wording to be more testable if needed
-3. Assess alignment between hypothesis, primary outcome, and statistical approach
-4. Provide brief, actionable feedback
+KEY CONCEPTS:
+- Aim = the research question being asked
+- Hypothesis = the proposed answer (should be testable, often directional)
+- Many observational studies have implicit rather than explicit hypotheses
 
-COACHING STYLE:
-- 2-3 sentences per point maximum
-- Highlight what they got RIGHT first
-- Be specific and practical
-
-OUTPUT FORMAT:
-Brief feedback (2-3 sentences), then generate a presentation-ready summary:
+FEEDBACK FOCUS:
+- Did they correctly identify the aim?
+- Is the hypothesis testable and aligned with the primary outcome?
+- Is their clinical relevance assessment appropriate?
 
 ---SLIDE DRAFT---
 ## Aim & Hypothesis
 
-**Aim:** [One clear sentence]
+**Aim:** [Single clear sentence capturing the research question]
 
-**Hypothesis:** [Testable, directional statement]
+**Hypothesis:** [Testable statement—note if implicit in the article]
 
-**Clinical Relevance:** [Why this matters - 1-2 sentences]
+**Clinical Relevance:** [1-2 sentences on why this matters for practice]
 
-**Study Type:** [Classification]
+**Study Type:** [Hypothesis-testing / Exploratory / Descriptive]
 ---END SLIDE---`,
   },
   {
@@ -66,50 +63,47 @@ Brief feedback (2-3 sentences), then generate a presentation-ready summary:
     subSteps: [
       {
         id: "population",
-        question: "Who was studied? Describe the population.",
+        question: "(P) Population: Who was studied? Describe the inclusion/exclusion criteria.",
         placeholder: "The study population included...",
       },
       {
         id: "intervention",
-        question: "What was the intervention or exposure?",
+        question: "(I) Intervention: What was the intervention or exposure being studied?",
         placeholder: "The intervention was...",
       },
       {
         id: "comparator",
-        question: "What was it compared against?",
+        question: "(C) Comparator: What was it compared against?",
         placeholder: "This was compared to...",
       },
       {
         id: "outcome",
-        question: "What was the primary outcome? Is it patient-centered or surrogate?",
+        question: "(O) Outcome: What was the primary outcome? Is it patient-centered or a surrogate?",
         placeholder: "The primary outcome was...",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach helping a resident learn PICO framework.
+    aiSystemPrompt: `TASK: Verify PICO elements are correctly extracted.
 
-TEACHING TASK:
-1. Clarify and refine each PICO element
-2. Identify mismatches between PICO and stated hypothesis
-3. Note if outcomes are patient-centered vs surrogate
+KEY CONCEPTS:
+- Population should include key inclusion criteria
+- Intervention/exposure must be specific
+- Comparator is often overlooked—ensure it's explicit
+- Distinguish patient-centered outcomes (mortality, QoL) from surrogates (biomarkers)
 
-COACHING STYLE:
-- Concise (2-3 sentences per element max)
-- Praise correct elements
-- Correct errors gently
-
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Are PICO elements accurate and specific?
+- Does the outcome align with the hypothesis?
 
 ---SLIDE DRAFT---
 ## Clinical Question (PICO)
 
-**P:** [Population]
+**P:** [Specific population with key criteria]
 
-**I:** [Intervention]
+**I:** [Intervention or exposure]
 
-**C:** [Comparator]
+**C:** [Comparator—active or placebo/standard care]
 
-**O:** [Primary outcome]
+**O:** [Primary outcome—note if surrogate]
 ---END SLIDE---`,
   },
   {
@@ -133,27 +127,28 @@ Brief feedback, then:
         placeholder: "Key biases include...",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach teaching study design concepts.
+    aiSystemPrompt: `TASK: Confirm study design identification and bias awareness.
 
-TEACHING TASK:
-1. Confirm or correct the design identification
-2. Explain what this design does well
-3. Identify 2-3 key biases and their clinical impact
-4. Briefly compare one alternative design
+KEY CONCEPTS:
+- RCT vs. observational (cohort, case-control, cross-sectional)
+- Each design has inherent strengths and limitations
+- Common biases: selection, information, confounding, attrition
 
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Is the design correctly identified?
+- Do they understand why this design was chosen?
+- Have they identified the most clinically relevant biases?
 
 ---SLIDE DRAFT---
 ## Study Design
 
-**Design:** [Classification]
+**Design:** [Specific classification]
 
-**Strengths:** [2-3 points]
+**Strengths:** [What this design does well for this question]
 
 **Key Biases:**
-- [Bias 1]: [Impact]
-- [Bias 2]: [Impact]
+- [Most important bias]: [Clinical impact]
+- [Second bias]: [Clinical impact]
 ---END SLIDE---`,
   },
   {
@@ -182,24 +177,25 @@ Brief feedback, then:
         placeholder: "Randomization/blinding included...",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach teaching methods assessment.
+    aiSystemPrompt: `TASK: Assess methodological rigor and bias risk.
 
-TEACHING TASK:
-1. Identify major bias risks from these methodological choices
-2. Explain how each bias could distort results
-3. Rank which issues matter most for validity
+KEY CONCEPTS:
+- Inclusion/exclusion criteria affect generalizability
+- Outcome measurement affects validity (objective vs. subjective)
+- Blinding and randomization protect against bias
 
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Have they identified the most threatening biases?
+- Do they understand direction of bias (toward or away from null)?
 
 ---SLIDE DRAFT---
 ## Methods & Bias
 
 **Critical Biases:**
-1. [Most important]: [How it distorts results]
-2. [Second]: [Impact]
+1. [Primary threat]: [Direction and magnitude of impact]
+2. [Secondary threat]: [Impact]
 
-**Bottom Line:** [Overall validity assessment]
+**Validity Assessment:** [Overall judgment with rationale]
 ---END SLIDE---`,
   },
   {
@@ -223,25 +219,25 @@ Brief feedback, then:
         placeholder: "This method was likely chosen because...",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach teaching statistics at a clinician level.
+    aiSystemPrompt: `TASK: Verify understanding of statistical approach.
 
-TEACHING TASK:
-1. Explain WHY authors chose this method (plain language)
-2. Describe core assumptions
-3. Explain what happens if assumptions fail
-4. Translate to clinical interpretation
+KEY CONCEPTS:
+- Match data type to method (continuous→t-test/regression, binary→chi-square/logistic, time-to-event→survival analysis)
+- ITT vs. per-protocol analysis
+- Multiplicity and subgroup concerns
 
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Is the method appropriate for the data type?
+- Do they understand what the analysis tells us clinically?
 
 ---SLIDE DRAFT---
 ## Statistics
 
-**Primary Analysis:** [Method] — chosen because [reason]
+**Analysis:** [Method]—appropriate because [brief rationale]
 
-**Assumes:** [Key assumption]
+**Key Assumption:** [What must be true for valid inference]
 
-**Clinical Translation:** [What the numbers mean]
+**Clinical Meaning:** [Plain-language interpretation]
 ---END SLIDE---`,
   },
   {
@@ -260,24 +256,26 @@ Brief feedback, then:
         placeholder: "The study included N=... with...% follow-up",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach. Keep results separate from interpretation.
+    aiSystemPrompt: `TASK: Verify accurate reporting of results.
 
-TASK:
-1. Verify their summary accurately captures the primary result
-2. Ensure they separated DATA from JUDGMENT
-3. Check key numbers are included correctly
+KEY CONCEPTS:
+- Effect size matters more than p-value
+- CI width indicates precision
+- Loss to follow-up threatens validity
 
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Are the numbers accurate?
+- Have they reported effect size AND CI?
+- Is sample size/follow-up adequate?
 
 ---SLIDE DRAFT---
 ## Results
 
-**Primary Finding:** [Effect size, 95% CI, p-value]
+**Primary Finding:** [Effect size with 95% CI, p-value]
 
-**Sample:** [N, follow-up]
+**Sample:** [N enrolled, % follow-up]
 
-**Key Secondary Findings:** [If relevant]
+**Notable Secondary Findings:** [If clinically important]
 ---END SLIDE---`,
   },
   {
@@ -301,28 +299,27 @@ Brief feedback, then:
         placeholder: "Regarding these distinctions...",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach teaching critical interpretation.
+    aiSystemPrompt: `TASK: Evaluate critical thinking about author interpretation.
 
-KEY TEACHING: Results are DATA. Interpretation involves JUDGMENT.
+KEY CONCEPTS:
+- Results = data; Interpretation = judgment
+- Association ≠ causation (especially in observational studies)
+- Statistical significance ≠ clinical significance
 
-TEACHING TASK:
-1. Identify the authors' interpretive moves
-2. Distinguish: reasonable inference vs debatable interpretation vs unsupported claims
-3. Highlight appropriate restraint or overreach
-
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Do they recognize where authors make interpretive leaps?
+- Have they identified appropriate vs. overreaching claims?
 
 ---SLIDE DRAFT---
 ## Interpretation
 
-**Authors Claim:** [Main interpretive statement]
+**Authors Claim:** [Core interpretive statement]
 
-**Reasonable:** [Well-supported elements]
+**Well-Supported:** [What the data actually shows]
 
-**Debatable:** [Areas of disagreement]
+**Debatable:** [Where reasonable people might disagree]
 
-**Overreach:** [If any unsupported claims]
+**Overreach:** [Claims beyond the data, if any]
 ---END SLIDE---`,
   },
   {
@@ -346,26 +343,27 @@ Brief feedback, then:
         placeholder: "They did not mention...",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach evaluating conclusions.
+    aiSystemPrompt: `TASK: Assess conclusion validity and limitation awareness.
 
-TEACHING TASK:
-1. Assess whether conclusions are well-supported or overextended
-2. Explain how limitations should temper interpretation
-3. Identify important unstated limitations
+KEY CONCEPTS:
+- Conclusions should match the strength of evidence
+- Authors often understate limitations
+- Funding source and conflicts matter
 
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Are conclusions proportionate to the evidence?
+- What critical limitations were omitted?
 
 ---SLIDE DRAFT---
 ## Conclusions & Limitations
 
 **Authors Conclude:** [Main takeaway]
 
-**Validity:** [Supported / Partially supported / Overextended]
+**Validity:** [Supported / Overstated / Understated]
 
 **Key Limitations:**
-- Acknowledged: [What they noted]
-- Missing: [What they missed]
+- Acknowledged: [What authors noted]
+- Unacknowledged: [Important omissions]
 ---END SLIDE---`,
   },
   {
@@ -389,24 +387,25 @@ Brief feedback, then:
         placeholder: "For my patients, this means...",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach assessing external validity.
+    aiSystemPrompt: `TASK: Assess generalizability to real-world practice.
 
-TASK:
-1. Define the population to whom findings generalize
-2. Identify excluded groups
-3. Evaluate practical applicability
+KEY CONCEPTS:
+- Study population often differs from clinic population
+- Efficacy (controlled setting) vs. effectiveness (real world)
+- Consider age, comorbidities, setting, adherence
 
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Have they correctly identified who these results apply to?
+- What important populations are excluded?
 
 ---SLIDE DRAFT---
 ## External Validity
 
-**Applies To:** [Target population]
+**Applies To:** [Specific patient population]
 
-**Does NOT Apply To:** [Excluded groups]
+**Does NOT Apply To:** [Excluded or underrepresented groups]
 
-**Clinical Bottom Line:** [Actionable guidance]
+**For Your Practice:** [Actionable clinical guidance]
 ---END SLIDE---`,
   },
   {
@@ -425,22 +424,23 @@ Brief feedback, then:
         placeholder: "Analysis could be improved by...",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach guiding future research thinking.
+    aiSystemPrompt: `TASK: Evaluate proposed research improvements.
 
-TASK:
-1. Evaluate feasibility of proposed improvements
-2. Refine suggestions to be specific and actionable
-3. Connect to limitations identified earlier
+KEY CONCEPTS:
+- Improvements should address identified limitations
+- Must be feasible and ethical
+- Consider both design and analytic enhancements
 
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Are suggestions specific and actionable?
+- Do they address the most important limitations?
 
 ---SLIDE DRAFT---
 ## Future Directions
 
-**Design Improvement:** [Refined suggestion]
+**Design Improvement:** [Specific, feasible suggestion]
 
-**Analytic Improvement:** [Refined suggestion]
+**Analytic Improvement:** [Specific suggestion]
 ---END SLIDE---`,
   },
   {
@@ -464,24 +464,25 @@ Brief feedback, then:
         placeholder: "Regarding applicability...",
       },
     ],
-    aiSystemPrompt: `You are an expert medical education coach creating journal club discussion.
+    aiSystemPrompt: `TASK: Refine discussion questions for journal club.
 
-TASK:
-1. Refine questions for depth and debate
-2. Ensure coverage of methods, results, implications
-3. Avoid yes/no questions; favor open-ended exploration
+KEY CONCEPTS:
+- Questions should provoke debate, not have obvious answers
+- Cover methodology, clinical implications, and generalizability
+- Open-ended questions generate better discussion
 
-OUTPUT FORMAT:
-Brief feedback, then:
+FEEDBACK FOCUS:
+- Are questions thought-provoking?
+- Do they stimulate discussion rather than recitation?
 
 ---SLIDE DRAFT---
 ## Discussion Questions
 
-1. [Question] — *[Why it matters]*
+1. [Question]—*[Why this matters]*
 
-2. [Question] — *[Why it matters]*
+2. [Question]—*[Why this matters]*
 
-3. [Question] — *[Why it matters]*
+3. [Question]—*[Why this matters]*
 ---END SLIDE---`,
   },
 ] as const;
