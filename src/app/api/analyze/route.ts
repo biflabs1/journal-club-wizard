@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import OpenAI from "openai";
 import { getStepById } from "@/lib/journalClubSteps";
-import type { AnalyzeRequest, AnalyzeResponse, JournalClubStepId } from "@/lib/types";
+import type {
+  AnalyzeRequest,
+  AnalyzeResponse,
+  EvidenceMap,
+  JournalClubStepId,
+} from "@/lib/types";
 
 // Initialize OpenAI client with server-side environment variable
 const openai = new OpenAI({
@@ -19,9 +24,9 @@ export async function POST(request: NextRequest) {
     }
 
     const body: AnalyzeRequest = await request.json();
-    const { currentStepId, userAttempt, articleText } = body;
+    const { currentStepId, userAttempt, articleText, evidenceMap } = body;
 
-    if (!currentStepId || !userAttempt || !articleText) {
+    if (!currentStepId || !userAttempt || (!evidenceMap && !articleText)) {
       return NextResponse.json(
         { error: "Missing required fields" },
         { status: 400 }
@@ -42,6 +47,12 @@ export async function POST(request: NextRequest) {
       .replace("[Article Text]", `the provided article`)
       .replace("[User Input]", `the user's response`);
 
+    const evidencePayload: string = evidenceMap
+      ? buildEvidenceContext(evidenceMap, step.title)
+      : `ARTICLE TEXT (truncated):\n${(articleText ?? "").substring(0, 15000)}\n${
+          (articleText ?? "").length > 15000 ? "\n[Truncated...]" : ""
+        }`;
+
     // Call OpenAI with optimized prompting for medical professionals
     const completion = await openai.chat.completions.create({
       model: "gpt-4o",
@@ -59,10 +70,11 @@ CRITICAL RULES FOR FEEDBACK:
 1. ALWAYS quote or directly reference the user's actual responses when giving feedback
 2. If the user wrote nonsense, random letters, or "idk"/"I don't know":
    - Acknowledge they need help: "I see you're unsure about this—let me walk you through it."
-   - Then provide the correct answer from the article
+   - Then provide the correct answer from the evidence provided (evidence map or article text). Do NOT guess.
 3. If they got something right, say specifically what: "Your identification of X as Y is correct."
 4. If they got something wrong, say specifically what: "You wrote X, but the article actually states Y."
 5. NEVER use vague phrases like "indicated some confusion" or "needs refinement"—be specific
+6. If a detail is not present in the evidence, say "Not reported" rather than inventing it.
 
 ${systemPrompt}
 
@@ -79,9 +91,7 @@ IMPORTANT: Do NOT reference the slide draft in your feedback text. The feedback 
         },
         {
           role: "user",
-          content: `ARTICLE TEXT:
-${articleText.substring(0, 15000)}
-${articleText.length > 15000 ? "\n[Truncated...]" : ""}
+          content: `${evidencePayload}
 
 SECTION: ${step.title}
 
@@ -132,4 +142,11 @@ Review their responses. If they wrote nonsense or expressed uncertainty, help th
       { status: 500 }
     );
   }
+}
+
+function buildEvidenceContext(evidenceMap: EvidenceMap, stepTitle: string) {
+  // Keep this compact but complete. The evidence map should be far smaller than raw article text.
+  return `EVIDENCE MAP (JSON, extracted once from the article; use this as the source of truth):\n${JSON.stringify(
+    evidenceMap
+  )}\n\nNOTE: Use the evidence map to answer. If a detail is missing, state \"Not reported\".\n`;
 }

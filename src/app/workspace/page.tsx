@@ -67,6 +67,9 @@ export default function WorkspacePage() {
     presenterInfo,
     hasCompletedWelcome,
     startTime,
+    evidenceMap,
+    isDistilling,
+    distillError,
     currentStepIndex,
     currentSubStepIndex,
     currentSubStepAnswers,
@@ -74,6 +77,9 @@ export default function WorkspacePage() {
     isAnalyzing,
     setPresenterInfo,
     completeWelcome,
+    setEvidenceMap,
+    setIsDistilling,
+    setDistillError,
     setCurrentStepIndex,
     setCurrentSubStepIndex,
     setSubStepAnswer,
@@ -143,6 +149,57 @@ export default function WorkspacePage() {
       router.push("/");
     }
   }, [articleText, router]);
+
+  // One-time distillation (evidence map) after welcome is completed
+  useEffect(() => {
+    const runDistill = async () => {
+      if (!articleText || !hasCompletedWelcome) return;
+      if (evidenceMap) return;
+      if (isDistilling) return;
+
+      setIsDistilling(true);
+      setDistillError(null);
+      try {
+        const res = await fetch("/api/distill", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            articleText,
+            articleTitle: presenterInfo?.articleTitle,
+          }),
+        });
+
+        const contentType = res.headers.get("content-type");
+        if (!contentType || !contentType.includes("application/json")) {
+          throw new Error(
+            "Server error while preparing the article. Please ensure your OpenAI API key is configured in .env.local"
+          );
+        }
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Failed to prepare article");
+        }
+
+        setEvidenceMap(data.evidenceMap);
+      } catch (e) {
+        setDistillError(e instanceof Error ? e.message : "Failed to prepare article");
+      } finally {
+        setIsDistilling(false);
+      }
+    };
+
+    runDistill();
+  }, [
+    articleText,
+    hasCompletedWelcome,
+    evidenceMap,
+    isDistilling,
+    presenterInfo?.articleTitle,
+    setEvidenceMap,
+    setIsDistilling,
+    setDistillError,
+  ]);
 
   // Load previous state when step changes
   useEffect(() => {
@@ -215,7 +272,9 @@ export default function WorkspacePage() {
         body: JSON.stringify({
           currentStepId: currentStep.id,
           userAttempt: combinedAttempt,
-          articleText,
+          evidenceMap,
+          // Back-compat fallback (should be unused once distillation succeeds)
+          articleText: evidenceMap ? undefined : articleText,
         }),
       });
 
@@ -474,6 +533,89 @@ export default function WorkspacePage() {
   }
 
   // Main Workspace
+  // If welcome is complete but the evidence map isn't ready yet, show a clean prep screen.
+  if (hasCompletedWelcome && (!evidenceMap || isDistilling || distillError)) {
+    return (
+      <div
+        className={`min-h-screen flex items-center justify-center p-6 ${
+          theme === "dark" ? "bg-zinc-950" : "bg-slate-50"
+        }`}
+      >
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
+
+        <div
+          className={`w-full max-w-lg rounded-xl overflow-hidden shadow-2xl ${
+            theme === "dark"
+              ? "bg-zinc-900 border border-zinc-800"
+              : "bg-white border border-slate-200"
+          }`}
+        >
+          <div
+            className={`px-6 py-5 border-b ${
+              theme === "dark" ? "border-zinc-800" : "border-slate-200"
+            }`}
+          >
+            <h1
+              className={`text-xl font-semibold ${
+                theme === "dark" ? "text-white" : "text-slate-900"
+              }`}
+            >
+              Preparing your article
+            </h1>
+            <p
+              className={`text-sm mt-1 ${
+                theme === "dark" ? "text-zinc-400" : "text-slate-500"
+              }`}
+            >
+              We extract an evidence map once, so your coaching stays high-quality and faster per
+              section.
+            </p>
+          </div>
+
+          <div className="p-6">
+            {distillError ? (
+              <div className="space-y-3">
+                <div
+                  className={`p-3 rounded-lg ${
+                    theme === "dark"
+                      ? "bg-red-500/10 border border-red-500/30 text-red-200"
+                      : "bg-red-50 border border-red-200 text-red-700"
+                  }`}
+                >
+                  <p className="text-sm font-medium">Couldn’t prepare the article</p>
+                  <p className="text-xs mt-1 opacity-90">{distillError}</p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      setDistillError(null);
+                      setEvidenceMap(null);
+                    }}
+                    className="btn-primary px-4 py-2 text-sm"
+                  >
+                    Retry
+                  </button>
+                  <Button variant="ghost" onClick={() => router.push("/")}>
+                    Back
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <Loader2 className="w-5 h-5 text-blue-500 animate-spin" />
+                <p className={`text-sm ${theme === "dark" ? "text-zinc-300" : "text-slate-600"}`}>
+                  Building evidence map…
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-workspace flex flex-col">
       {/* Header */}

@@ -1,6 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { CompletedSection, JournalClubStep, SubStepAnswers, PresenterInfo } from "./types";
+import type {
+  CompletedSection,
+  JournalClubStep,
+  SubStepAnswers,
+  PresenterInfo,
+  EvidenceMap,
+} from "./types";
 import { JOURNAL_CLUB_STEPS } from "./journalClubSteps";
 
 interface JournalStore {
@@ -11,6 +17,9 @@ interface JournalStore {
   presenterInfo: PresenterInfo | null;
   hasCompletedWelcome: boolean;
   startTime: number | null;
+  evidenceMap: EvidenceMap | null;
+  isDistilling: boolean;
+  distillError: string | null;
 
   // Wizard state
   currentStepIndex: number;
@@ -24,6 +33,9 @@ interface JournalStore {
   setPdfBlobUrl: (url: string | null) => void;
   setPresenterInfo: (info: PresenterInfo) => void;
   completeWelcome: () => void;
+  setEvidenceMap: (map: EvidenceMap | null) => void;
+  setIsDistilling: (distilling: boolean) => void;
+  setDistillError: (error: string | null) => void;
   setCurrentStepIndex: (index: number) => void;
   setCurrentSubStepIndex: (index: number) => void;
   setSubStepAnswer: (subStepId: string, answer: string) => void;
@@ -50,6 +62,9 @@ export const useJournalStore = create<JournalStore>()(
       presenterInfo: null,
       hasCompletedWelcome: false,
       startTime: null,
+      evidenceMap: null,
+      isDistilling: false,
+      distillError: null,
 
       // Wizard state
       currentStepIndex: 0,
@@ -60,7 +75,14 @@ export const useJournalStore = create<JournalStore>()(
 
       // Actions
       setArticleText: (text: string, fileName?: string) =>
-        set({ articleText: text, articleFileName: fileName ?? null }),
+        set({
+          articleText: text,
+          articleFileName: fileName ?? null,
+          // New article => reset distillation
+          evidenceMap: null,
+          isDistilling: false,
+          distillError: null,
+        }),
 
       setPdfBlobUrl: (url: string | null) => set({ pdfBlobUrl: url }),
 
@@ -69,6 +91,12 @@ export const useJournalStore = create<JournalStore>()(
 
       completeWelcome: () =>
         set({ hasCompletedWelcome: true, startTime: Date.now() }),
+
+      setEvidenceMap: (map: EvidenceMap | null) => set({ evidenceMap: map }),
+
+      setIsDistilling: (distilling: boolean) => set({ isDistilling: distilling }),
+
+      setDistillError: (error: string | null) => set({ distillError: error }),
 
       setCurrentStepIndex: (index: number) =>
         set({
@@ -117,6 +145,9 @@ export const useJournalStore = create<JournalStore>()(
           presenterInfo: null,
           hasCompletedWelcome: false,
           startTime: null,
+          evidenceMap: null,
+          isDistilling: false,
+          distillError: null,
           currentStepIndex: 0,
           currentSubStepIndex: 0,
           currentSubStepAnswers: {},
