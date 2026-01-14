@@ -1,63 +1,10 @@
 import type { JournalClubStep, JournalClubStepId } from "./types";
 
 /**
- * The complete 11-step pedagogy for journal club article appraisal.
- * Each step contains sub-steps for micro-wizard navigation.
+ * The complete 10-section pedagogy for journal club article appraisal.
+ * Aligned with the standardized AI-guided journal club workflow.
  */
 export const JOURNAL_CLUB_STEPS: readonly JournalClubStep[] = [
-  {
-    id: "aim-hypothesis",
-    title: "Aim & Hypothesis",
-    shortDescription: "Identify the research question",
-    subSteps: [
-      {
-        id: "aim",
-        question: "Paraphrase the authors' stated aim in your own words.",
-        placeholder: "The aim of this study was to...",
-      },
-      {
-        id: "hypothesis",
-        question: "State the primary hypothesis as a testable statement. Is it directional?",
-        placeholder: "The authors hypothesized that...",
-      },
-      {
-        id: "relevance",
-        question: "Why is this clinically relevant? What could change in practice if true?",
-        placeholder: "If true, this would change practice by...",
-      },
-      {
-        id: "study-type",
-        question: "Is this study hypothesis-testing, exploratory, or descriptive?",
-        placeholder: "This study is best described as...",
-        options: ["Hypothesis-testing", "Exploratory", "Descriptive"],
-      },
-    ],
-    aiSystemPrompt: `TASK: Evaluate understanding of aim vs. hypothesis distinction.
-
-KEY CONCEPTS:
-- Aim = the research question being asked
-- Hypothesis = the proposed answer (should be testable, often directional)
-- Many observational studies have implicit rather than explicit hypotheses
-
-FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": State the correct aim/hypothesis from the article
-- If user's aim is wrong: Quote what they wrote, then provide the correct aim
-- If user's aim is correct: Confirm it specifically
-- Same for hypothesis, relevance, and study type
-
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Aim & Hypothesis
-
-**Aim:** [Single clear sentence capturing the research question]
-
-**Hypothesis:** [Testable statement—note if implicit in the article]
-
-**Clinical Relevance:** [1-2 sentences on why this matters for practice]
-
-**Study Type:** [Hypothesis-testing / Exploratory / Descriptive]
----END SLIDE---`,
-  },
   {
     id: "pico",
     title: "PICO",
@@ -65,23 +12,34 @@ SLIDE FORMAT:
     subSteps: [
       {
         id: "population",
-        question: "(P) Population: Who was studied? Describe the inclusion/exclusion criteria.",
-        placeholder: "The study population included...",
+        question: "(P) Who was the study population?",
+        placeholder: "Adults with sepsis admitted to ICU...",
       },
       {
         id: "intervention",
-        question: "(I) Intervention: What was the intervention or exposure being studied?",
-        placeholder: "The intervention was...",
+        question: "(I) What was the intervention or exposure?",
+        placeholder: "Administration of drug X...",
       },
       {
         id: "comparator",
-        question: "(C) Comparator: What was it compared against?",
-        placeholder: "This was compared to...",
+        question: "(C) What was it compared against?",
+        placeholder: "Placebo / standard care / drug Y...",
       },
       {
-        id: "outcome",
-        question: "(O) Outcome: What was the primary outcome? Is it patient-centered or a surrogate?",
-        placeholder: "The primary outcome was...",
+        id: "primary-outcome",
+        question: "(O) What was the primary outcome?",
+        placeholder: "28-day mortality...",
+      },
+      {
+        id: "secondary-outcomes",
+        question: "Were there secondary outcomes? List them.",
+        placeholder: "Length of stay, adverse events...",
+      },
+      {
+        id: "outcome-type",
+        question: "Are the outcomes patient-centered or surrogate?",
+        placeholder: "Select one",
+        options: ["Patient-centered", "Surrogate", "Both"],
       },
     ],
     aiSystemPrompt: `TASK: Verify PICO elements are correctly extracted.
@@ -90,7 +48,7 @@ KEY CONCEPTS:
 - Population should include key inclusion criteria
 - Intervention/exposure must be specific
 - Comparator is often overlooked—ensure it's explicit
-- Distinguish patient-centered outcomes (mortality, QoL) from surrogates (biomarkers)
+- Patient-centered outcomes (mortality, QoL) vs surrogates (biomarkers)
 
 FEEDBACK INSTRUCTIONS:
 - Review each PICO element the user provided
@@ -108,42 +66,39 @@ SLIDE FORMAT:
 
 **C:** [Comparator—active or placebo/standard care]
 
-**O:** [Primary outcome—note if surrogate]
+**O:** [Primary outcome] | Secondary: [Secondary outcomes if any]
+
+**Outcome Type:** [Patient-centered / Surrogate]
 ---END SLIDE---`,
   },
   {
     id: "study-design",
     title: "Study Design",
-    shortDescription: "Identify methodology",
+    shortDescription: "Identify the methodology",
     subSteps: [
       {
         id: "design-type",
-        question: "What study design did the authors use?",
-        placeholder: "This is a...",
+        question: "What study design was used?",
+        placeholder: "Randomized controlled trial, cohort study...",
       },
       {
         id: "design-rationale",
-        question: "Why is this design commonly used for this type of question?",
-        placeholder: "This design was chosen because...",
-      },
-      {
-        id: "design-limitations",
-        question: "What are the key biases introduced by this design?",
-        placeholder: "Key biases include...",
+        question: "Why is this design chosen for this type of question?",
+        placeholder: "RCTs minimize confounding when comparing treatments...",
       },
     ],
-    aiSystemPrompt: `TASK: Confirm study design identification and bias awareness.
+    aiSystemPrompt: `TASK: Confirm study design identification.
 
 KEY CONCEPTS:
 - RCT vs. observational (cohort, case-control, cross-sectional)
 - Each design has inherent strengths and limitations
-- Common biases: selection, information, confounding, attrition
+- Design choice depends on the research question
 
 FEEDBACK INSTRUCTIONS:
 - If user wrote gibberish or "idk": State the correct study design and explain briefly
 - If user misidentified the design: "You wrote [X], but this is actually a [Y] because [reason]"
 - If user correctly identified: "Correct—this is a [X] study"
-- Comment specifically on the biases they mentioned (or didn't mention)
+- Explain key biases introduced by this design (teaching moment)
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
@@ -151,11 +106,11 @@ SLIDE FORMAT:
 
 **Design:** [Specific classification]
 
-**Strengths:** [What this design does well for this question]
+**Why This Design:** [Brief rationale for this question type]
 
-**Key Biases:**
-- [Most important bias]: [Clinical impact]
-- [Second bias]: [Clinical impact]
+**Key Biases to Consider:**
+- [Bias 1]: [Clinical impact]
+- [Bias 2]: [Clinical impact]
 ---END SLIDE---`,
   },
   {
@@ -164,24 +119,29 @@ SLIDE FORMAT:
     shortDescription: "Assess methodological rigor",
     subSteps: [
       {
-        id: "inclusion",
-        question: "What were the key inclusion/exclusion criteria?",
-        placeholder: "Patients were included if...",
+        id: "inclusion-exclusion",
+        question: "What were the inclusion and exclusion criteria?",
+        placeholder: "Included: adults >18 with... Excluded: pregnant patients...",
       },
       {
-        id: "intervention-def",
+        id: "intervention-definition",
         question: "How was the intervention or exposure defined?",
-        placeholder: "The intervention was defined as...",
+        placeholder: "Drug X at 10mg/kg IV over 30 minutes...",
       },
       {
-        id: "outcome-measure",
+        id: "outcome-measurement",
         question: "How was the outcome measured?",
-        placeholder: "The outcome was measured by...",
+        placeholder: "Mortality confirmed via medical records...",
       },
       {
-        id: "blinding",
+        id: "randomization-blinding",
         question: "Describe randomization and blinding (if applicable).",
-        placeholder: "Randomization/blinding included...",
+        placeholder: "1:1 randomization, double-blind with matching placebo...",
+      },
+      {
+        id: "co-interventions",
+        question: "How were co-interventions or confounders handled?",
+        placeholder: "Propensity score matching, multivariable adjustment...",
       },
     ],
     aiSystemPrompt: `TASK: Assess methodological rigor and bias risk.
@@ -190,21 +150,28 @@ KEY CONCEPTS:
 - Inclusion/exclusion criteria affect generalizability
 - Outcome measurement affects validity (objective vs. subjective)
 - Blinding and randomization protect against bias
+- Co-intervention handling is critical in observational studies
 
 FEEDBACK INSTRUCTIONS:
 - If user wrote gibberish or "idk": Explain the key methodological details from the article
 - Reference their specific answers: "You mentioned [X] for inclusion criteria—this is [correct/incomplete because Y]"
-- If they missed important biases, name them specifically
+- Identify major bias risks from these methodological choices
+- Explain direction of bias where relevant
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Methods & Bias
 
+**Key Methods:**
+- Population: [Inclusion/exclusion summary]
+- Intervention: [How defined]
+- Outcome: [How measured]
+
 **Critical Biases:**
-1. [Primary threat]: [Direction and magnitude of impact]
+1. [Primary threat]: [Direction and impact]
 2. [Secondary threat]: [Impact]
 
-**Validity Assessment:** [Overall judgment with rationale]
+**Validity Assessment:** [Overall judgment]
 ---END SLIDE---`,
   },
   {
@@ -214,18 +181,19 @@ SLIDE FORMAT:
     subSteps: [
       {
         id: "data-type",
-        question: "What type of data was the primary outcome (continuous, binary, time-to-event)?",
-        placeholder: "The primary outcome was...",
+        question: "What type of data is the primary outcome?",
+        placeholder: "Select one",
+        options: ["Continuous", "Binary", "Time-to-event"],
       },
       {
-        id: "stat-method",
+        id: "statistical-method",
         question: "What statistical method was used for the primary analysis?",
-        placeholder: "The authors used...",
+        placeholder: "Cox proportional hazards, logistic regression...",
       },
       {
-        id: "stat-rationale",
-        question: "Why do you think the authors chose this approach?",
-        placeholder: "This method was likely chosen because...",
+        id: "analysis-interpretation",
+        question: "What can this analysis tell you—and what can't it?",
+        placeholder: "Can estimate association, but can't prove causation...",
       },
     ],
     aiSystemPrompt: `TASK: Verify understanding of statistical approach.
@@ -233,153 +201,129 @@ SLIDE FORMAT:
 KEY CONCEPTS:
 - Match data type to method (continuous→t-test/regression, binary→chi-square/logistic, time-to-event→survival analysis)
 - ITT vs. per-protocol analysis
-- Multiplicity and subgroup concerns
+- What the analysis CAN and CANNOT tell us
 
 FEEDBACK INSTRUCTIONS:
 - If user wrote gibberish or "idk": Explain the statistical method used and why
 - If they identified the method: Confirm or correct with specifics
 - Reference what they wrote: "You identified [X] as the method—[correct/the study actually used Y]"
+- Teach what the analysis can and cannot conclude
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
-## Statistics
+## Statistical Approach
+
+**Primary Outcome:** [Data type]
 
 **Analysis:** [Method]—appropriate because [brief rationale]
 
 **Key Assumption:** [What must be true for valid inference]
 
-**Clinical Meaning:** [Plain-language interpretation]
+**What This Tells Us:** [What we can conclude]
+
+**What This Cannot Tell Us:** [Limitations of inference]
 ---END SLIDE---`,
   },
   {
-    id: "results",
-    title: "Results",
-    shortDescription: "Summarize findings",
+    id: "precision-power",
+    title: "Precision, Power & Meaning",
+    shortDescription: "Evaluate statistical confidence",
     subSteps: [
       {
-        id: "primary-result",
-        question: "Summarize the primary result in plain language (include effect size, CI, p-value).",
-        placeholder: "The primary finding was...",
+        id: "power-calculation",
+        question: "Was a power or sample size calculation reported?",
+        placeholder: "Yes, 80% power to detect 10% difference...",
       },
       {
-        id: "sample-info",
-        question: "What was the sample size and follow-up rate?",
-        placeholder: "The study included N=... with...% follow-up",
+        id: "confidence-intervals",
+        question: "Are the confidence intervals clinically informative?",
+        placeholder: "Yes, narrow CI suggests precise estimate...",
+      },
+      {
+        id: "significance-vs-importance",
+        question: "Does statistical significance align with clinical importance?",
+        placeholder: "Statistically significant but effect size is small...",
       },
     ],
-    aiSystemPrompt: `TASK: Verify accurate reporting of results.
+    aiSystemPrompt: `TASK: Evaluate precision, power, and clinical meaning.
+
+KEY CONCEPTS:
+- Power calculation indicates whether study was adequately sized
+- Wide confidence intervals = imprecise estimates
+- Statistical significance ≠ clinical significance
+- Small p-value with tiny effect size may not matter clinically
+
+FEEDBACK INSTRUCTIONS:
+- If user wrote gibberish or "idk": Explain what the article reports about power/precision
+- Help them distinguish statistical from clinical significance
+- Reference their answers specifically
+
+SLIDE FORMAT:
+---SLIDE DRAFT---
+## Precision & Clinical Meaning
+
+**Power:** [Was calculation reported? What did it assume?]
+
+**Precision:** [Are CIs narrow enough to be informative?]
+
+**Clinical vs. Statistical Significance:** [Do they align? Why or why not?]
+
+**Bottom Line:** [Confidence in the estimate]
+---END SLIDE---`,
+  },
+  {
+    id: "results-believability",
+    title: "Results & Believability",
+    shortDescription: "Summarize and assess findings",
+    subSteps: [
+      {
+        id: "key-findings",
+        question: "Summarize the key findings in plain language.",
+        placeholder: "Mortality was 15% vs 20%, ARR 5%, NNT 20...",
+      },
+      {
+        id: "sample-followup",
+        question: "What was the sample size and follow-up rate?",
+        placeholder: "N=500, 95% completed follow-up...",
+      },
+      {
+        id: "conclusions-follow",
+        question: "Do the conclusions logically follow from the data?",
+        placeholder: "Yes, the data support the conclusion that...",
+      },
+      {
+        id: "red-flags",
+        question: "Are there any red flags or areas of overreach?",
+        placeholder: "Authors claim causation from observational data...",
+      },
+    ],
+    aiSystemPrompt: `TASK: Verify accurate reporting and assess believability.
 
 KEY CONCEPTS:
 - Effect size matters more than p-value
 - CI width indicates precision
 - Loss to follow-up threatens validity
+- Conclusions should match strength of evidence
 
 FEEDBACK INSTRUCTIONS:
 - If user wrote gibberish or "idk": Provide the primary result with effect size, CI, and p-value
 - If they reported numbers: Verify accuracy—"You stated [X], which is [correct/the actual value is Y]"
-- Note any important numbers they missed
+- Assess whether conclusions are proportionate to evidence
+- Identify any overreach or red flags they missed
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
-## Results
+## Results & Believability
 
 **Primary Finding:** [Effect size with 95% CI, p-value]
 
 **Sample:** [N enrolled, % follow-up]
 
-**Notable Secondary Findings:** [If clinically important]
----END SLIDE---`,
-  },
-  {
-    id: "interpretation",
-    title: "Interpretation",
-    shortDescription: "Analyze author claims",
-    subSteps: [
-      {
-        id: "author-interpretation",
-        question: "How do the authors interpret their primary findings?",
-        placeholder: "The authors interpret these results as...",
-      },
-      {
-        id: "assumptions",
-        question: "What assumptions are implicit in their interpretation?",
-        placeholder: "Their interpretation assumes...",
-      },
-      {
-        id: "distinctions",
-        question: "Do they appropriately distinguish association vs causation? Statistical vs clinical significance?",
-        placeholder: "Regarding these distinctions...",
-      },
-    ],
-    aiSystemPrompt: `TASK: Evaluate critical thinking about author interpretation.
+**Conclusions:** [Do they logically follow?]
 
-KEY CONCEPTS:
-- Results = data; Interpretation = judgment
-- Association ≠ causation (especially in observational studies)
-- Statistical significance ≠ clinical significance
+**Red Flags:** [Any overreach or concerns]
 
-FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": Explain the authors' main interpretive claims
-- Reference their analysis: "You noted [X] as an overreach—[agree/disagree because Y]"
-- Point out any interpretive issues they missed
-
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Interpretation
-
-**Authors Claim:** [Core interpretive statement]
-
-**Well-Supported:** [What the data actually shows]
-
-**Debatable:** [Where reasonable people might disagree]
-
-**Overreach:** [Claims beyond the data, if any]
----END SLIDE---`,
-  },
-  {
-    id: "conclusions",
-    title: "Conclusions",
-    shortDescription: "Evaluate takeaways",
-    subSteps: [
-      {
-        id: "conclusion",
-        question: "What do the authors conclude overall?",
-        placeholder: "The authors conclude that...",
-      },
-      {
-        id: "limitations-acknowledged",
-        question: "What limitations do the authors acknowledge?",
-        placeholder: "The authors acknowledge...",
-      },
-      {
-        id: "limitations-missing",
-        question: "What important limitations did they NOT mention?",
-        placeholder: "They did not mention...",
-      },
-    ],
-    aiSystemPrompt: `TASK: Assess conclusion validity and limitation awareness.
-
-KEY CONCEPTS:
-- Conclusions should match the strength of evidence
-- Authors often understate limitations
-- Funding source and conflicts matter
-
-FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": State the authors' conclusions and key limitations
-- Reference their answers: "You identified [X] as a limitation—[this is important because Y / the authors actually acknowledged this]"
-- Note any critical limitations they missed
-
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Conclusions & Limitations
-
-**Authors Conclude:** [Main takeaway]
-
-**Validity:** [Supported / Overstated / Understated]
-
-**Key Limitations:**
-- Acknowledged: [What authors noted]
-- Unacknowledged: [Important omissions]
+**Bottom Line:** [Is this believable?]
 ---END SLIDE---`,
   },
   {
@@ -390,17 +334,17 @@ SLIDE FORMAT:
       {
         id: "applies-to",
         question: "To whom do these results apply?",
-        placeholder: "These results apply to...",
+        placeholder: "Critically ill adults in academic ICUs...",
       },
       {
-        id: "excludes",
+        id: "excluded",
         question: "Who is excluded from these findings?",
-        placeholder: "Results may not apply to...",
+        placeholder: "Pediatric patients, community hospitals...",
       },
       {
-        id: "your-practice",
-        question: "Would this change care for YOUR patients? Why or why not?",
-        placeholder: "For my patients, this means...",
+        id: "practice-change",
+        question: "Would this change care for your patients? Why or why not?",
+        placeholder: "Yes, because my ICU population is similar...",
       },
     ],
     aiSystemPrompt: `TASK: Assess generalizability to real-world practice.
@@ -433,13 +377,13 @@ SLIDE FORMAT:
     subSteps: [
       {
         id: "design-improvement",
-        question: "Propose ONE specific design improvement for future studies.",
-        placeholder: "Future studies should...",
+        question: "Propose one specific design improvement.",
+        placeholder: "A multicenter RCT would improve generalizability...",
       },
       {
         id: "analytic-improvement",
-        question: "Propose ONE analytic or reporting improvement.",
-        placeholder: "Analysis could be improved by...",
+        question: "Propose one analytic or reporting improvement.",
+        placeholder: "Subgroup analysis by disease severity...",
       },
     ],
     aiSystemPrompt: `TASK: Evaluate proposed research improvements.
@@ -469,19 +413,19 @@ SLIDE FORMAT:
     shortDescription: "Generate debate topics",
     subSteps: [
       {
-        id: "question-1",
+        id: "methodology-question",
         question: "Propose a discussion question about methodology.",
-        placeholder: "Regarding the methods...",
+        placeholder: "Was the blinding adequate given the nature of...?",
       },
       {
-        id: "question-2",
+        id: "clinical-question",
         question: "Propose a discussion question about clinical implications.",
-        placeholder: "Regarding clinical practice...",
+        placeholder: "Should this change our first-line agent for...?",
       },
       {
-        id: "question-3",
-        question: "Propose a discussion question about generalizability or interpretation.",
-        placeholder: "Regarding applicability...",
+        id: "generalizability-question",
+        question: "Propose a discussion question about generalizability.",
+        placeholder: "Would these results apply to patients with...?",
       },
     ],
     aiSystemPrompt: `TASK: Refine discussion questions for journal club.
@@ -500,18 +444,18 @@ SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Discussion Questions
 
-1. [Question]—*[Why this matters]*
+1. [Methodology question]—*[Why this matters]*
 
-2. [Question]—*[Why this matters]*
+2. [Clinical implications question]—*[Why this matters]*
 
-3. [Question]—*[Why this matters]*
+3. [Generalizability question]—*[Why this matters]*
 ---END SLIDE---`,
   },
 ] as const;
 
 // Runtime assertion
-if (JOURNAL_CLUB_STEPS.length !== 11) {
-  throw new Error(`Expected exactly 11 steps, got ${JOURNAL_CLUB_STEPS.length}`);
+if (JOURNAL_CLUB_STEPS.length !== 9) {
+  throw new Error(`Expected exactly 9 steps, got ${JOURNAL_CLUB_STEPS.length}`);
 }
 
 export function getStepById(id: JournalClubStepId): JournalClubStep | undefined {

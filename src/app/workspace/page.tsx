@@ -22,6 +22,9 @@ import {
   ArrowRight,
   ChevronDown,
   Sparkles,
+  Clock,
+  User,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -41,11 +44,18 @@ function extractArticleTitle(text: string): string {
         !line.match(/^(JAMA|BMJ|Lancet|NEJM)/i) &&
         !line.match(/^(doi|http|www)/i) &&
         !line.match(/^(original|research|article|investigation)/i)) {
-      return line.length > 80 ? line.substring(0, 77) + "..." : line;
+      return line.length > 100 ? line.substring(0, 97) + "..." : line;
     }
   }
   
   return lines[0]?.substring(0, 60) || "Article";
+}
+
+// Format time as mm:ss
+function formatTime(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
 export default function WorkspacePage() {
@@ -54,11 +64,16 @@ export default function WorkspacePage() {
     articleText,
     articleFileName,
     pdfBlobUrl,
+    presenterInfo,
+    hasCompletedWelcome,
+    startTime,
     currentStepIndex,
     currentSubStepIndex,
     currentSubStepAnswers,
     completedSections,
     isAnalyzing,
+    setPresenterInfo,
+    completeWelcome,
     setCurrentStepIndex,
     setCurrentSubStepIndex,
     setSubStepAnswer,
@@ -74,6 +89,13 @@ export default function WorkspacePage() {
   const [copied, setCopied] = useState(false);
   const [isPdfVisible, setIsPdfVisible] = useState(false);
   const [isSectionsOpen, setIsSectionsOpen] = useState(false);
+  const [elapsedTime, setElapsedTime] = useState(0);
+  
+  // Welcome screen state
+  const [presenterName, setPresenterName] = useState(presenterInfo?.name || "");
+  const [trainingLevel, setTrainingLevel] = useState(presenterInfo?.trainingLevel || "");
+  const [articleTitleInput, setArticleTitleInput] = useState("");
+  const [useExtractedTitle, setUseExtractedTitle] = useState(true);
   
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { theme } = useTheme();
@@ -88,7 +110,7 @@ export default function WorkspacePage() {
     (s) => s.stepId === currentStep?.id
   );
 
-  const articleTitle = useMemo(() => {
+  const extractedTitle = useMemo(() => {
     if (!articleText) return "Article";
     return extractArticleTitle(articleText);
   }, [articleText]);
@@ -96,6 +118,24 @@ export default function WorkspacePage() {
   const progressPercentage = useMemo(() => {
     return Math.round((completedSections.length / TOTAL_STEPS) * 100);
   }, [completedSections.length]);
+
+  // Timer effect
+  useEffect(() => {
+    if (!startTime) return;
+    
+    const interval = setInterval(() => {
+      setElapsedTime(Math.floor((Date.now() - startTime) / 1000));
+    }, 1000);
+    
+    return () => clearInterval(interval);
+  }, [startTime]);
+
+  // Initialize article title from extracted
+  useEffect(() => {
+    if (extractedTitle && !articleTitleInput) {
+      setArticleTitleInput(extractedTitle);
+    }
+  }, [extractedTitle, articleTitleInput]);
 
   // Redirect if not set up
   useEffect(() => {
@@ -128,6 +168,16 @@ export default function WorkspacePage() {
       textareaRef.current?.focus();
     }, 100);
   }, [currentSubStepIndex, currentSubStep, currentSubStepAnswers]);
+
+  const handleWelcomeSubmit = () => {
+    const finalTitle = useExtractedTitle ? extractedTitle : articleTitleInput;
+    setPresenterInfo({
+      name: presenterName.trim() || "Anonymous",
+      trainingLevel: trainingLevel.trim() || "Resident",
+      articleTitle: finalTitle,
+    });
+    completeWelcome();
+  };
 
   const handleNext = async () => {
     if (!currentAnswer.trim() || !currentSubStep) return;
@@ -263,6 +313,167 @@ export default function WorkspacePage() {
 
   if (!articleText) return null;
 
+  // Welcome Screen (unlabeled)
+  if (!hasCompletedWelcome) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center p-6 ${
+        theme === "dark" ? "bg-zinc-950" : "bg-slate-50"
+      }`}>
+        <div className="absolute top-4 right-4">
+          <ThemeToggle />
+        </div>
+        
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+          className={`w-full max-w-lg rounded-xl overflow-hidden shadow-2xl ${
+            theme === "dark"
+              ? "bg-zinc-900 border border-zinc-800"
+              : "bg-white border border-slate-200"
+          }`}
+        >
+          {/* Header */}
+          <div className={`px-6 py-5 border-b ${
+            theme === "dark" ? "border-zinc-800" : "border-slate-200"
+          }`}>
+            <h1 className={`text-xl font-semibold ${theme === "dark" ? "text-white" : "text-slate-900"}`}>
+              Welcome to Journal Club
+            </h1>
+            <p className={`text-sm mt-1 ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`}>
+              Let's get you set up. This will take about 60 minutes total.
+            </p>
+          </div>
+
+          {/* Form */}
+          <div className="p-6 space-y-5">
+            {/* Presenter Name */}
+            <div>
+              <label className={`block text-sm font-medium mb-2 ${theme === "dark" ? "text-zinc-300" : "text-slate-700"}`}>
+                Your Name
+              </label>
+              <input
+                type="text"
+                value={presenterName}
+                onChange={(e) => setPresenterName(e.target.value)}
+                placeholder="Dr. Jane Smith"
+                className={`w-full px-3 py-2.5 rounded-lg text-sm focus:outline-none transition-colors ${
+                  theme === "dark"
+                    ? "bg-zinc-800 border border-zinc-700 text-white placeholder:text-zinc-500 focus:border-blue-500"
+                    : "bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:border-blue-500"
+                }`}
+              />
+            </div>
+
+            {/* Training Level */}
+            <div>
+              <label className={`block text-sm font-medium mb-2 ${theme === "dark" ? "text-zinc-300" : "text-slate-700"}`}>
+                Training Level
+              </label>
+              <select
+                value={trainingLevel}
+                onChange={(e) => setTrainingLevel(e.target.value)}
+                className={`w-full px-3 py-2.5 rounded-lg text-sm focus:outline-none transition-colors ${
+                  theme === "dark"
+                    ? "bg-zinc-800 border border-zinc-700 text-white focus:border-blue-500"
+                    : "bg-white border border-slate-300 text-slate-900 focus:border-blue-500"
+                }`}
+              >
+                <option value="">Select your level</option>
+                <option value="Medical Student">Medical Student</option>
+                <option value="Intern">Intern</option>
+                <option value="PGY-1">PGY-1</option>
+                <option value="PGY-2">PGY-2</option>
+                <option value="PGY-3">PGY-3</option>
+                <option value="PGY-4">PGY-4</option>
+                <option value="Fellow">Fellow</option>
+                <option value="Attending">Attending</option>
+              </select>
+            </div>
+
+            {/* Article Title */}
+            <div>
+              <label className={`block text-sm font-medium mb-2 ${theme === "dark" ? "text-zinc-300" : "text-slate-700"}`}>
+                Article Title
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={useExtractedTitle ? extractedTitle : articleTitleInput}
+                  onChange={(e) => {
+                    setArticleTitleInput(e.target.value);
+                    setUseExtractedTitle(false);
+                  }}
+                  placeholder="Article title..."
+                  className={`w-full px-3 py-2.5 pr-10 rounded-lg text-sm focus:outline-none transition-colors ${
+                    useExtractedTitle
+                      ? theme === "dark"
+                        ? "bg-zinc-800/50 border border-zinc-700 text-zinc-400 focus:border-blue-500"
+                        : "bg-slate-100 border border-slate-300 text-slate-500 focus:border-blue-500"
+                      : theme === "dark"
+                        ? "bg-zinc-800 border border-zinc-700 text-white focus:border-blue-500"
+                        : "bg-white border border-slate-300 text-slate-900 focus:border-blue-500"
+                  }`}
+                />
+                {!useExtractedTitle && (
+                  <button
+                    onClick={() => setUseExtractedTitle(true)}
+                    className={`absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded hover:bg-zinc-700/50 transition-colors ${
+                      theme === "dark" ? "text-zinc-400 hover:text-zinc-200" : "text-slate-400 hover:text-slate-600"
+                    }`}
+                    title="Reset to extracted title"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+              <p className={`text-xs mt-1.5 ${theme === "dark" ? "text-zinc-500" : "text-slate-400"}`}>
+                Auto-extracted from your document. Click to edit if needed.
+              </p>
+            </div>
+
+            {/* Time Estimate */}
+            <div className={`flex items-center gap-3 p-3 rounded-lg ${
+              theme === "dark" ? "bg-zinc-800/50" : "bg-slate-100"
+            }`}>
+              <Clock className={`w-5 h-5 ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`} />
+              <div>
+                <p className={`text-sm font-medium ${theme === "dark" ? "text-zinc-200" : "text-slate-700"}`}>
+                  Estimated time: ~60 minutes
+                </p>
+                <p className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
+                  9 sections to complete
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Footer */}
+          <div className={`px-6 py-4 border-t flex justify-between items-center ${
+            theme === "dark" ? "border-zinc-800 bg-zinc-900/50" : "border-slate-200 bg-slate-50"
+          }`}>
+            <Button
+              variant="ghost"
+              onClick={() => router.push("/")}
+              className={theme === "dark" ? "text-zinc-400 hover:text-zinc-200" : "text-slate-500 hover:text-slate-700"}
+            >
+              <ChevronLeft className="w-4 h-4 mr-1" />
+              Back
+            </Button>
+            <button
+              onClick={handleWelcomeSubmit}
+              className="btn-primary px-6 py-2.5 text-sm font-medium flex items-center gap-2"
+            >
+              Begin Appraisal
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
+
+  // Main Workspace
   return (
     <div className="min-h-screen bg-workspace flex flex-col">
       {/* Header */}
@@ -306,9 +517,22 @@ export default function WorkspacePage() {
           </Button>
           
           <div className={`h-4 w-px shrink-0 ${theme === "dark" ? "bg-zinc-800" : "bg-slate-200"}`} />
-          <span className={`text-sm truncate ${theme === "dark" ? "text-zinc-400" : "text-slate-600"}`} title={articleTitle}>
-            {articleTitle}
-          </span>
+          
+          {/* Presenter & Time */}
+          <div className="flex items-center gap-3">
+            {presenterInfo?.name && (
+              <span className={`text-xs flex items-center gap-1.5 ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
+                <User className="w-3.5 h-3.5" />
+                {presenterInfo.name}
+              </span>
+            )}
+            <span className={`text-xs flex items-center gap-1.5 font-mono ${
+              theme === "dark" ? "text-zinc-500" : "text-slate-500"
+            }`}>
+              <Clock className="w-3.5 h-3.5" />
+              {formatTime(elapsedTime)} / ~60 min
+            </span>
+          </div>
         </div>
 
         {/* Progress & Sections Dropdown */}
@@ -389,7 +613,7 @@ export default function WorkspacePage() {
                                 <Circle className={`w-4 h-4 shrink-0 ${isCurrent ? 'text-blue-400' : 'text-zinc-600'}`} />
                               )}
                               <span className="text-sm font-medium truncate">
-                                {idx + 1}. {step.shortDescription}
+                                {idx + 1}. {step.title}
                               </span>
                             </button>
                           );
@@ -488,7 +712,7 @@ export default function WorkspacePage() {
             
             <div className="text-center">
               <p className="text-[11px] font-medium text-blue-500 uppercase tracking-wider">
-                Step {currentStepIndex + 1} of {TOTAL_STEPS}
+                Section {currentStepIndex + 1} of {TOTAL_STEPS}
               </p>
               <h2 className={`text-lg font-semibold ${theme === "dark" ? "text-white" : "text-slate-800"}`}>
                 {currentStep?.title}

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { CompletedSection, JournalClubStep, SubStepAnswers } from "./types";
+import type { CompletedSection, JournalClubStep, SubStepAnswers, PresenterInfo } from "./types";
 import { JOURNAL_CLUB_STEPS } from "./journalClubSteps";
 
 interface JournalStore {
@@ -8,6 +8,9 @@ interface JournalStore {
   articleText: string | null;
   articleFileName: string | null;
   pdfBlobUrl: string | null;
+  presenterInfo: PresenterInfo | null;
+  hasCompletedWelcome: boolean;
+  startTime: number | null;
 
   // Wizard state
   currentStepIndex: number;
@@ -19,6 +22,8 @@ interface JournalStore {
   // Actions
   setArticleText: (text: string, fileName?: string) => void;
   setPdfBlobUrl: (url: string | null) => void;
+  setPresenterInfo: (info: PresenterInfo) => void;
+  completeWelcome: () => void;
   setCurrentStepIndex: (index: number) => void;
   setCurrentSubStepIndex: (index: number) => void;
   setSubStepAnswer: (subStepId: string, answer: string) => void;
@@ -32,6 +37,7 @@ interface JournalStore {
   getCurrentStep: () => JournalClubStep | null;
   getProgress: () => { current: number; total: number; percentage: number };
   canProceed: () => boolean;
+  getElapsedTime: () => number;
 }
 
 export const useJournalStore = create<JournalStore>()(
@@ -41,6 +47,9 @@ export const useJournalStore = create<JournalStore>()(
       articleText: null,
       articleFileName: null,
       pdfBlobUrl: null,
+      presenterInfo: null,
+      hasCompletedWelcome: false,
+      startTime: null,
 
       // Wizard state
       currentStepIndex: 0,
@@ -54,6 +63,12 @@ export const useJournalStore = create<JournalStore>()(
         set({ articleText: text, articleFileName: fileName ?? null }),
 
       setPdfBlobUrl: (url: string | null) => set({ pdfBlobUrl: url }),
+
+      setPresenterInfo: (info: PresenterInfo) =>
+        set({ presenterInfo: info }),
+
+      completeWelcome: () =>
+        set({ hasCompletedWelcome: true, startTime: Date.now() }),
 
       setCurrentStepIndex: (index: number) =>
         set({
@@ -99,6 +114,9 @@ export const useJournalStore = create<JournalStore>()(
           articleText: null,
           articleFileName: null,
           pdfBlobUrl: null,
+          presenterInfo: null,
+          hasCompletedWelcome: false,
+          startTime: null,
           currentStepIndex: 0,
           currentSubStepIndex: 0,
           currentSubStepAnswers: {},
@@ -127,6 +145,12 @@ export const useJournalStore = create<JournalStore>()(
       canProceed: () => {
         const { articleText } = get();
         return Boolean(articleText);
+      },
+
+      getElapsedTime: () => {
+        const { startTime } = get();
+        if (!startTime) return 0;
+        return Math.floor((Date.now() - startTime) / 1000);
       },
     }),
     {

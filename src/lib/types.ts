@@ -2,16 +2,14 @@
  * Type definitions for Journal Club Wizard
  */
 
-/** Valid step IDs for the 11-section pedagogy */
+/** Valid step IDs for the 9-section pedagogy */
 export type JournalClubStepId =
-  | "aim-hypothesis"
   | "pico"
   | "study-design"
   | "methods-bias"
   | "statistics"
-  | "results"
-  | "interpretation"
-  | "conclusions"
+  | "precision-power"
+  | "results-believability"
   | "external-validity"
   | "future-directions"
   | "discussion-questions";
@@ -49,12 +47,22 @@ export interface CompletedSection {
   completedAt: Date;
 }
 
+/** Presenter information */
+export interface PresenterInfo {
+  name: string;
+  trainingLevel: string;
+  articleTitle: string;
+}
+
 /** Main application state interface */
 export interface JournalStore {
   articleText: string | null;
   articleFileName: string | null;
   pdfBlobUrl: string | null;
+  presenterInfo: PresenterInfo | null;
+  hasCompletedWelcome: boolean;
   currentStepIndex: number;
   completedSections: CompletedSection[];
   isAnalyzing: boolean;
+  startTime: number | null;
 }
