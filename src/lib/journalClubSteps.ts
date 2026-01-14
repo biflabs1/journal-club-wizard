@@ -1,7 +1,7 @@
 import type { JournalClubStep, JournalClubStepId } from "./types";
 
 /**
- * The complete 10-section pedagogy for journal club article appraisal.
+ * The complete 9-section pedagogy for journal club article appraisal.
  * Aligned with the standardized AI-guided journal club workflow.
  */
 export const JOURNAL_CLUB_STEPS: readonly JournalClubStep[] = [
@@ -42,33 +42,36 @@ export const JOURNAL_CLUB_STEPS: readonly JournalClubStep[] = [
         options: ["Patient-centered", "Surrogate", "Both"],
       },
     ],
-    aiSystemPrompt: `TASK: Verify PICO elements are correctly extracted.
+    aiSystemPrompt: `TASK: Verify PICO elements are correctly extracted AND clarify the clinical question.
 
-KEY CONCEPTS:
-- Population should include key inclusion criteria
-- Intervention/exposure must be specific
-- Comparator is often overlooked—ensure it's explicit
-- Patient-centered outcomes (mortality, QoL) vs surrogates (biomarkers)
+YOUR RESPONSIBILITIES:
+1. Review each PICO element the user provided
+2. CLARIFY THE CLINICAL QUESTION - restate it in plain language so the audience understands what the study aimed to answer
+3. Explain why this question matters clinically
 
 FEEDBACK INSTRUCTIONS:
-- Review each PICO element the user provided
 - If they wrote gibberish or "idk" for any element: Provide the correct answer from the article
 - If they got an element wrong: "You wrote [X] for population, but the study actually included [Y]"
-- If they got an element right: "Your identification of [X] as the intervention is correct"
+- If correct: Brief confirmation
+- End with a clear, one-sentence statement of the clinical question
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Clinical Question (PICO)
 
+**The Question:** [Clear, plain-language statement of what this study asks - e.g., "Does ketamine reduce mortality compared to etomidate in critically ill patients requiring emergency intubation?"]
+
 **P:** [Specific population with key criteria]
 
 **I:** [Intervention or exposure]
 
-**C:** [Comparator—active or placebo/standard care]
+**C:** [Comparator]
 
-**O:** [Primary outcome] | Secondary: [Secondary outcomes if any]
+**O:** [Primary outcome] | Secondary: [List if any]
 
-**Outcome Type:** [Patient-centered / Surrogate]
+**Outcome Type:** [Patient-centered / Surrogate / Both]
+
+**Clinical Relevance:** [1-2 sentences on why this question matters]
 ---END SLIDE---`,
   },
   {
@@ -83,34 +86,47 @@ SLIDE FORMAT:
       },
       {
         id: "design-rationale",
-        question: "Why is this design chosen for this type of question?",
+        question: "Why is this design appropriate for this question?",
         placeholder: "RCTs minimize confounding when comparing treatments...",
       },
     ],
-    aiSystemPrompt: `TASK: Confirm study design identification.
+    aiSystemPrompt: `TASK: Confirm study design identification, explain strengths and limitations, identify key biases with clinical meaning, compare 1-2 alternative designs, and generate a summary.
 
-KEY CONCEPTS:
-- RCT vs. observational (cohort, case-control, cross-sectional)
-- Each design has inherent strengths and limitations
-- Design choice depends on the research question
+YOUR RESPONSIBILITIES:
+1. Confirm or correct the study design identification
+2. EXPLAIN STRENGTHS of this design for this question
+3. EXPLAIN LIMITATIONS of this design
+4. IDENTIFY KEY BIASES and their CLINICAL MEANING (how they could affect patient care decisions)
+5. BRIEFLY COMPARE 1-2 ALTERNATIVE DESIGNS that could have been used and why they weren't
 
 FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": State the correct study design and explain briefly
-- If user misidentified the design: "You wrote [X], but this is actually a [Y] because [reason]"
-- If user correctly identified: "Correct—this is a [X] study"
-- Explain key biases introduced by this design (teaching moment)
+- Reference their specific answers
+- Be concrete about biases: name them, explain direction, explain clinical impact
+- For alternative designs, be practical (e.g., "An RCT would eliminate confounding but may not be ethical/feasible because...")
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
-## Study Design
+## Study Design & Implications
 
 **Design:** [Specific classification]
 
-**Why This Design:** [Brief rationale for this question type]
+**Strengths:**
+- [Strength 1]: [Why it matters for this question]
+- [Strength 2]: [Why it matters]
 
-**Key Biases to Consider:**
-- [Bias 1]: [Clinical impact]
-- [Bias 2]: [Clinical impact]
+**Limitations:**
+- [Limitation 1]: [Clinical impact]
+- [Limitation 2]: [Clinical impact]
+
+**Key Biases & Clinical Meaning:**
+- [Bias 1]: [Direction] → [How this could mislead clinical decisions]
+- [Bias 2]: [Direction] → [Clinical impact]
+
+**Alternative Designs Considered:**
+- [Alternative 1]: [Why it would/wouldn't work for this question]
+- [Alternative 2]: [Trade-offs]
+
+**Bottom Line:** [1-2 sentence summary of design adequacy]
 ---END SLIDE---`,
   },
   {
@@ -119,9 +135,14 @@ SLIDE FORMAT:
     shortDescription: "Assess methodological rigor",
     subSteps: [
       {
-        id: "inclusion-exclusion",
-        question: "What were the inclusion and exclusion criteria?",
-        placeholder: "Included: adults >18 with... Excluded: pregnant patients...",
+        id: "inclusion-criteria",
+        question: "What were the INCLUSION criteria?",
+        placeholder: "Adults >18 years, admitted to ICU, requiring mechanical ventilation...",
+      },
+      {
+        id: "exclusion-criteria",
+        question: "What were the EXCLUSION criteria?",
+        placeholder: "Pregnant patients, DNR status, prior enrollment...",
       },
       {
         id: "intervention-definition",
@@ -134,44 +155,51 @@ SLIDE FORMAT:
         placeholder: "Mortality confirmed via medical records...",
       },
       {
-        id: "randomization-blinding",
-        question: "Describe randomization and blinding (if applicable).",
-        placeholder: "1:1 randomization, double-blind with matching placebo...",
-      },
-      {
         id: "co-interventions",
         question: "How were co-interventions or confounders handled?",
         placeholder: "Propensity score matching, multivariable adjustment...",
       },
     ],
-    aiSystemPrompt: `TASK: Assess methodological rigor and bias risk.
+    aiSystemPrompt: `TASK: Identify major bias risks, explain how they could distort results, emphasize direction of bias, and generate a Methods & Bias summary.
 
-KEY CONCEPTS:
-- Inclusion/exclusion criteria affect generalizability
-- Outcome measurement affects validity (objective vs. subjective)
-- Blinding and randomization protect against bias
-- Co-intervention handling is critical in observational studies
+YOUR RESPONSIBILITIES:
+1. Review inclusion/exclusion criteria for selection bias
+2. IDENTIFY MAJOR BIAS RISKS (selection, information, confounding, etc.)
+3. EXPLAIN HOW EACH BIAS COULD DISTORT RESULTS
+4. EMPHASIZE DIRECTION OF BIAS (toward or away from the null, overestimate or underestimate effect)
+5. Assess overall validity
 
 FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": Explain the key methodological details from the article
-- Reference their specific answers: "You mentioned [X] for inclusion criteria—this is [correct/incomplete because Y]"
-- Identify major bias risks from these methodological choices
-- Explain direction of bias where relevant
+- Reference their specific answers: "You mentioned [X] for inclusion criteria—this creates [Y] bias because..."
+- For each bias, clearly state: NAME → MECHANISM → DIRECTION → CLINICAL IMPACT
+- Be specific about whether bias would make treatment look better or worse than it is
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
-## Methods & Bias
+## Methods & Bias Assessment
+
+**Population Criteria:**
+- Inclusion: [Summary]
+- Exclusion: [Summary]
+- Generalizability concern: [Who is left out?]
 
 **Key Methods:**
-- Population: [Inclusion/exclusion summary]
 - Intervention: [How defined]
 - Outcome: [How measured]
+- Confounding control: [Method used]
 
-**Critical Biases:**
-1. [Primary threat]: [Direction and impact]
-2. [Secondary threat]: [Impact]
+**Major Bias Risks:**
+1. **[Bias Name]**
+   - Mechanism: [How it occurs in this study]
+   - Direction: [Toward/away from null - overestimates/underestimates effect]
+   - Clinical impact: [How this could mislead treatment decisions]
 
-**Validity Assessment:** [Overall judgment]
+2. **[Bias Name]**
+   - Mechanism: [How it occurs]
+   - Direction: [Effect on results]
+   - Clinical impact: [Consequence]
+
+**Overall Validity:** [Low/Moderate/High risk of bias] because [reason]
 ---END SLIDE---`,
   },
   {
@@ -196,32 +224,43 @@ SLIDE FORMAT:
         placeholder: "Can estimate association, but can't prove causation...",
       },
     ],
-    aiSystemPrompt: `TASK: Verify understanding of statistical approach.
+    aiSystemPrompt: `TASK: Explain rationale for statistical approach, key assumptions, and implications. Generate a Statistical Approach & Interpretation summary.
 
-KEY CONCEPTS:
-- Match data type to method (continuous→t-test/regression, binary→chi-square/logistic, time-to-event→survival analysis)
-- ITT vs. per-protocol analysis
-- What the analysis CAN and CANNOT tell us
+YOUR RESPONSIBILITIES:
+1. Confirm or correct the statistical method identification
+2. EXPLAIN RATIONALE - why this method is appropriate (or not) for this data type
+3. EXPLAIN KEY ASSUMPTIONS the method requires
+4. EXPLAIN IMPLICATIONS - what conclusions can and cannot be drawn
+5. Note any violations of assumptions if apparent
 
 FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": Explain the statistical method used and why
-- If they identified the method: Confirm or correct with specifics
-- Reference what they wrote: "You identified [X] as the method—[correct/the study actually used Y]"
-- Teach what the analysis can and cannot conclude
+- Reference their answers specifically
+- Be clear about what the statistics CAN tell us vs. what they CANNOT
+- Explain in terms a clinician would understand, not just statistical jargon
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
-## Statistical Approach
+## Statistical Approach & Interpretation
 
 **Primary Outcome:** [Data type]
 
-**Analysis:** [Method]—appropriate because [brief rationale]
+**Analysis Method:** [Method used]
 
-**Key Assumption:** [What must be true for valid inference]
+**Rationale:** [Why this method fits this data/question - 1-2 sentences]
 
-**What This Tells Us:** [What we can conclude]
+**Key Assumptions:**
+- [Assumption 1]: [Was it likely met? Why?]
+- [Assumption 2]: [Was it likely met?]
 
-**What This Cannot Tell Us:** [Limitations of inference]
+**What This Analysis Tells Us:**
+- [Specific conclusion that CAN be drawn]
+- [Another valid inference]
+
+**What This Analysis CANNOT Tell Us:**
+- [Limitation 1 - e.g., cannot prove causation]
+- [Limitation 2 - e.g., cannot extrapolate to different populations]
+
+**Interpretation Caution:** [Any red flags about statistical approach]
 ---END SLIDE---`,
   },
   {
@@ -245,30 +284,38 @@ SLIDE FORMAT:
         placeholder: "Statistically significant but effect size is small...",
       },
     ],
-    aiSystemPrompt: `TASK: Evaluate precision, power, and clinical meaning.
+    aiSystemPrompt: `TASK: Clarify interpretation of precision and power. Summarize confidence in results.
 
-KEY CONCEPTS:
-- Power calculation indicates whether study was adequately sized
-- Wide confidence intervals = imprecise estimates
-- Statistical significance ≠ clinical significance
-- Small p-value with tiny effect size may not matter clinically
+YOUR RESPONSIBILITIES:
+1. Evaluate whether sample size/power calculation was adequate
+2. CLARIFY INTERPRETATION of confidence intervals - are they narrow enough to be useful?
+3. Distinguish STATISTICAL SIGNIFICANCE from CLINICAL SIGNIFICANCE
+4. SUMMARIZE CONFIDENCE IN RESULTS - can we trust these findings?
 
 FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": Explain what the article reports about power/precision
-- Help them distinguish statistical from clinical significance
-- Reference their answers specifically
+- Reference their specific answers
+- If CIs are wide, explain what that means practically
+- Help them understand: "Even though p<0.05, the effect size of X may not change practice because..."
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
-## Precision & Clinical Meaning
+## Precision, Power & Clinical Meaning
 
-**Power:** [Was calculation reported? What did it assume?]
+**Power Analysis:**
+- Reported: [Yes/No]
+- Adequacy: [Was study adequately powered? For what effect size?]
 
-**Precision:** [Are CIs narrow enough to be informative?]
+**Precision (Confidence Intervals):**
+- Width: [Narrow/Wide]
+- Clinical interpretation: [What does the CI range tell us practically?]
+- Example: [e.g., "The 95% CI of 1.03-1.27 means the true effect could be anywhere from barely meaningful to moderately important"]
 
-**Clinical vs. Statistical Significance:** [Do they align? Why or why not?]
+**Statistical vs. Clinical Significance:**
+- Statistical: [p-value and interpretation]
+- Clinical: [Is the effect size large enough to matter in practice?]
+- Alignment: [Do they agree? If not, why?]
 
-**Bottom Line:** [Confidence in the estimate]
+**Confidence in Results:** [High/Moderate/Low] because [specific reasons]
 ---END SLIDE---`,
   },
   {
@@ -297,33 +344,42 @@ SLIDE FORMAT:
         placeholder: "Authors claim causation from observational data...",
       },
     ],
-    aiSystemPrompt: `TASK: Verify accurate reporting and assess believability.
+    aiSystemPrompt: `TASK: Check internal consistency. Summarize bottom-line credibility.
 
-KEY CONCEPTS:
-- Effect size matters more than p-value
-- CI width indicates precision
-- Loss to follow-up threatens validity
-- Conclusions should match strength of evidence
+YOUR RESPONSIBILITIES:
+1. Verify accuracy of reported results
+2. CHECK INTERNAL CONSISTENCY - do the numbers add up? Do conclusions match data?
+3. Identify any overreach or red flags
+4. SUMMARIZE BOTTOM-LINE CREDIBILITY - should we believe these findings?
 
 FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": Provide the primary result with effect size, CI, and p-value
-- If they reported numbers: Verify accuracy—"You stated [X], which is [correct/the actual value is Y]"
-- Assess whether conclusions are proportionate to evidence
-- Identify any overreach or red flags they missed
+- Reference their specific answers: "You stated mortality was [X], which is [correct/the actual value is Y]"
+- Point out any inconsistencies between data and conclusions
+- Be direct about credibility: "These results are/are not believable because..."
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Results & Believability
 
-**Primary Finding:** [Effect size with 95% CI, p-value]
+**Primary Finding:** [Effect size with 95% CI, p-value in plain language]
+- Example: "Patients receiving etomidate had 14% higher relative risk of death (60.5% vs 54.4%, RR 1.14, 95% CI 1.03-1.27)"
 
-**Sample:** [N enrolled, % follow-up]
+**Sample & Follow-up:**
+- Enrolled: [N]
+- Completed follow-up: [%]
+- Attrition concern: [Yes/No - why?]
 
-**Conclusions:** [Do they logically follow?]
+**Internal Consistency Check:**
+- Do conclusions match data? [Yes/No]
+- Any numerical inconsistencies? [If any]
+- Appropriate hedging of claims? [Yes/No]
 
-**Red Flags:** [Any overreach or concerns]
+**Red Flags:**
+- [Flag 1 if any]
+- [Flag 2 if any]
 
-**Bottom Line:** [Is this believable?]
+**Bottom-Line Credibility:** [Believable / Believable with caveats / Questionable]
+Reason: [1-2 sentences explaining why]
 ---END SLIDE---`,
   },
   {
@@ -347,27 +403,42 @@ SLIDE FORMAT:
         placeholder: "Yes, because my ICU population is similar...",
       },
     ],
-    aiSystemPrompt: `TASK: Assess generalizability to real-world practice.
+    aiSystemPrompt: `TASK: Assess generalizability. Generate a clear summary of who these results apply to.
 
-KEY CONCEPTS:
-- Study population often differs from clinic population
-- Efficacy (controlled setting) vs. effectiveness (real world)
-- Consider age, comorbidities, setting, adherence
+YOUR RESPONSIBILITIES:
+1. Evaluate who results apply to based on study population
+2. Identify who is EXCLUDED and why that matters
+3. SUMMARIZE GENERALIZABILITY - clear statement of applicability
+4. Help them decide if this applies to THEIR patients
 
 FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": Explain who the results apply to based on the study
-- Reference their answers: "You noted results don't apply to [X]—[correct/actually they might because Y]"
-- Highlight any excluded populations they missed
+- Reference their specific answers
+- Be concrete: "These results likely apply to [X] but NOT to [Y] because [reason]"
+- Address the gap between efficacy (controlled setting) and effectiveness (real world)
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
-## External Validity
+## External Validity & Generalizability
 
-**Applies To:** [Specific patient population]
+**Study Population Profile:**
+- Setting: [Type of centers]
+- Patient characteristics: [Key demographics]
+- Clinical context: [Relevant details]
 
-**Does NOT Apply To:** [Excluded or underrepresented groups]
+**Results Apply To:**
+- [Specific patient population 1]
+- [Specific patient population 2]
 
-**For Your Practice:** [Actionable clinical guidance]
+**Results Do NOT Apply To:**
+- [Excluded group 1]: [Why]
+- [Excluded group 2]: [Why]
+- [Underrepresented group]: [Why caution needed]
+
+**Generalizability Summary:**
+[2-3 sentences clearly stating: "These findings can be generalized to X but should be applied cautiously to Y. The main limitation is Z."]
+
+**For Your Practice:**
+[Specific, actionable guidance based on their patient population]
 ---END SLIDE---`,
   },
   {
@@ -386,25 +457,39 @@ SLIDE FORMAT:
         placeholder: "Subgroup analysis by disease severity...",
       },
     ],
-    aiSystemPrompt: `TASK: Evaluate proposed research improvements.
+    aiSystemPrompt: `TASK: Evaluate proposed improvements. TIE SUGGESTIONS TO IDENTIFIED LIMITATIONS from earlier sections.
 
-KEY CONCEPTS:
-- Improvements should address identified limitations
-- Must be feasible and ethical
-- Consider both design and analytic enhancements
+YOUR RESPONSIBILITIES:
+1. Assess whether their suggestions are feasible and would address real limitations
+2. TIE EACH SUGGESTION TO A SPECIFIC LIMITATION identified earlier
+3. Suggest additional improvements if theirs miss key issues
+4. Be practical about feasibility
 
 FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": Suggest specific improvements based on the study's limitations
-- Reference their suggestions: "Your idea to [X] is [feasible and would address Y / not practical because Z]"
-- Offer alternative or additional improvements if theirs are weak
+- Reference their suggestions: "Your idea to [X] would address [limitation from Methods section] by..."
+- If suggestion doesn't address a real limitation, redirect
+- Consider ethical and practical constraints
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Future Directions
 
-**Design Improvement:** [Specific, feasible suggestion]
+**Addressing Key Limitations:**
 
-**Analytic Improvement:** [Specific suggestion]
+1. **Design Improvement:** [Suggestion]
+   - Addresses: [Which limitation from earlier]
+   - Feasibility: [Practical considerations]
+   - Expected impact: [How much would this improve confidence?]
+
+2. **Analytic Improvement:** [Suggestion]
+   - Addresses: [Which limitation]
+   - Feasibility: [Considerations]
+   - Expected impact: [Benefit]
+
+**Additional Recommendations:**
+- [Any other critical improvements needed]
+
+**Priority for Future Research:** [What's most important to study next?]
 ---END SLIDE---`,
   },
   {
@@ -428,27 +513,40 @@ SLIDE FORMAT:
         placeholder: "Would these results apply to patients with...?",
       },
     ],
-    aiSystemPrompt: `TASK: Refine discussion questions for journal club.
+    aiSystemPrompt: `TASK: Refine wording of discussion questions. Ensure questions STIMULATE DEBATE (not yes/no answers).
 
-KEY CONCEPTS:
-- Questions should provoke debate, not have obvious answers
-- Cover methodology, clinical implications, and generalizability
-- Open-ended questions generate better discussion
+YOUR RESPONSIBILITIES:
+1. Evaluate their proposed questions
+2. REFINE WORDING to make questions more thought-provoking
+3. ENSURE QUESTIONS STIMULATE DEBATE - convert yes/no questions to open-ended ones
+4. Make sure questions don't have obvious answers
 
 FEEDBACK INSTRUCTIONS:
-- If user wrote gibberish or "idk": Provide strong discussion questions based on the article
-- Reference their questions: "Your question about [X] is [good because Y / could be strengthened by Z]"
-- Help refine yes/no questions into open-ended ones
+- Reference their questions: "Your question about [X] is good but could be strengthened by..."
+- Convert closed questions to open ones: "Instead of 'Was blinding adequate?' try 'How might the lack of blinding have influenced...'"
+- Ensure each question could generate 5+ minutes of discussion
 
 SLIDE FORMAT:
 ---SLIDE DRAFT---
 ## Discussion Questions
 
-1. [Methodology question]—*[Why this matters]*
+**Methodology:**
+> [Refined open-ended question that stimulates debate]
 
-2. [Clinical implications question]—*[Why this matters]*
+*Why this matters:* [Brief context for why this is worth discussing]
 
-3. [Generalizability question]—*[Why this matters]*
+**Clinical Implications:**
+> [Refined open-ended question]
+
+*Why this matters:* [Context]
+
+**Generalizability:**
+> [Refined open-ended question]
+
+*Why this matters:* [Context]
+
+**Bonus Question (if time permits):**
+> [Additional thought-provoking question based on the article]
 ---END SLIDE---`,
   },
 ] as const;

@@ -10,10 +10,10 @@ export function ThemeToggle() {
   return (
     <button
       onClick={toggleTheme}
-      className={`relative h-9 w-9 rounded-lg flex items-center justify-center transition-all shadow-sm ${
+      className={`relative h-11 w-11 rounded-xl flex items-center justify-center transition-all shadow-lg ${
         theme === "dark"
-          ? "bg-zinc-800 hover:bg-zinc-700 border border-zinc-700"
-          : "bg-white hover:bg-slate-100 border border-slate-300"
+          ? "bg-zinc-800/90 hover:bg-zinc-700 border-2 border-zinc-600 hover:border-zinc-500"
+          : "bg-white hover:bg-slate-50 border-2 border-slate-300 hover:border-slate-400"
       }`}
       title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
     >
@@ -23,7 +23,7 @@ export function ThemeToggle() {
         transition={{ duration: 0.3 }}
       >
         {theme === "dark" ? (
-          <Moon className="w-5 h-5 text-zinc-300" />
+          <Moon className="w-5 h-5 text-blue-400" />
         ) : (
           <Sun className="w-5 h-5 text-amber-500" />
         )}

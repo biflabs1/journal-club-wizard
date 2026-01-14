@@ -121,9 +121,9 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-void">
-      {/* Theme Toggle */}
-      <div className="absolute top-4 right-4 z-20">
+    <div className="min-h-screen bg-void relative overflow-x-hidden">
+      {/* Theme Toggle - positioned in top right */}
+      <div className="absolute top-0 left-0 right-0 p-6 flex justify-end z-50">
         <ThemeToggle />
       </div>
       
