@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { PdfViewer } from "@/components/PdfViewer";
 import { useJournalStore } from "@/lib/store";
 import { JOURNAL_CLUB_STEPS, TOTAL_STEPS } from "@/lib/journalClubSteps";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -809,13 +810,7 @@ export default function WorkspacePage() {
               </div>
               <div className="flex-1 overflow-hidden bg-zinc-950">
                 {pdfBlobUrl ? (
-                  <iframe
-                    src={pdfBlobUrl + "#view=FitH"}
-                    width="100%"
-                    height="100%"
-                    title="PDF"
-                    className="bg-white"
-                  />
+                  <PdfViewer url={pdfBlobUrl} fallbackText={articleText || undefined} />
                 ) : (
                   <ScrollArea className="h-full">
                     <div className="p-3">
