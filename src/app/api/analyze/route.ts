@@ -144,7 +144,7 @@ Review their responses. If they wrote nonsense or expressed uncertainty, help th
   }
 }
 
-function buildEvidenceContext(evidenceMap: EvidenceMap, stepTitle: string) {
+function buildEvidenceContext(evidenceMap: EvidenceMap, _stepTitle: string) {
   // Keep this compact but complete. The evidence map should be far smaller than raw article text.
   return `EVIDENCE MAP (JSON, extracted once from the article; use this as the source of truth):\n${JSON.stringify(
     evidenceMap

@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
 
     // Extract text content from HTML
     // Remove scripts, styles, and other non-content elements
-    let text = html
+    const text = html
       // Remove script tags and their content
       .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "")
       // Remove style tags and their content
