@@ -81,9 +81,9 @@ Use this article title hint if provided, but do not invent details: ${articleTit
 
     // Minimal normalization / enrichment
     const evidenceMap: EvidenceMap = {
+      ...parsed,
       extracted_at: parsed.extracted_at || new Date().toISOString(),
       model: parsed.model || DISTILL_MODEL,
-      ...parsed,
     };
 
     const response: DistillResponse = { evidenceMap };
