@@ -415,9 +415,9 @@ export default function ExportPage() {
                   Step 1: Copy & Paste
                 </h4>
                 <ol className="list-decimal list-inside space-y-1.5 text-sm text-stone-600">
-                  <li>Click <strong>"Copy Content"</strong> above</li>
-                  <li>Go to <a href="https://gamma.app" target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline">gamma.app</a> and click <strong>"Create new"</strong></li>
-                  <li>Select <strong>"Paste in text"</strong></li>
+                  <li>Click <strong>&quot;Copy Content&quot;</strong> above</li>
+                  <li>Go to <a href="https://gamma.app" target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline">gamma.app</a> and click <strong>&quot;Create new&quot;</strong></li>
+                  <li>Select <strong>&quot;Paste in text&quot;</strong></li>
                   <li>Paste your content (Cmd/Ctrl + V)</li>
                 </ol>
               </div>
@@ -428,11 +428,11 @@ export default function ExportPage() {
                   Step 2: Choose Content Type
                 </h4>
                 <p className="text-sm mb-2 text-stone-600">
-                  When asked <em>"What do you want to do with this content?"</em>, select:
+                  When asked <em>&quot;What do you want to do with this content?&quot;</em>, select:
                 </p>
                 <div className="p-3 rounded-lg bg-blue-50 border border-blue-200">
                   <p className="text-sm font-medium text-blue-700">
-                    ✓ <strong>"Generate from notes or an outline"</strong>
+                    ✓ <strong>&quot;Generate from notes or an outline&quot;</strong>
                   </p>
                   <p className="text-xs mt-1 text-blue-600">
                     This tells Gamma to use your structured content as the foundation for slide generation.
@@ -450,13 +450,13 @@ export default function ExportPage() {
                 </p>
                 <ul className="text-sm space-y-2 text-stone-600">
                   <li>
-                    <strong>Amount of text:</strong> Select <span className="text-blue-500">"Concise"</span> for clean slides
+                    <strong>Amount of text:</strong> Select <span className="text-blue-500">&quot;Concise&quot;</span> for clean slides
                   </li>
                   <li>
-                    <strong>Write for...</strong> Enter: <em>"Emergency medicine clinicians, critical care physicians, and clinical researchers familiar with study design and statistics"</em>
+                    <strong>Write for...</strong> Enter: <em>&quot;Emergency medicine clinicians, critical care physicians, and clinical researchers familiar with study design and statistics&quot;</em>
                   </li>
                   <li>
-                    <strong>Tone:</strong> Enter: <em>"Clear, concise, clinical, and objective"</em>
+                    <strong>Tone:</strong> Enter: <em>&quot;Clear, concise, clinical, and objective&quot;</em>
                   </li>
                   <li>
                     <strong>Theme:</strong> Choose a professional theme (Vanilla, Howlite, or any dark theme work well)
@@ -470,7 +470,7 @@ export default function ExportPage() {
                   Step 4: Generate & Review
                 </h4>
                 <ul className="text-sm space-y-1.5 text-stone-600">
-                  <li>• Click <strong>"Continue to prompt editor"</strong> then <strong>"Generate"</strong></li>
+                  <li>• Click <strong>&quot;Continue to prompt editor&quot;</strong> then <strong>&quot;Generate&quot;</strong></li>
                   <li>• Review the generated slides</li>
                   <li>• Edit any slide titles or content as needed</li>
                   <li>• The PICO question makes an engaging title slide</li>
@@ -484,16 +484,16 @@ export default function ExportPage() {
                 </h4>
                 <ul className="text-sm space-y-1.5 text-stone-600">
                   <li>• Your title slide should hook the audience with the clinical question</li>
-                  <li>• Use "Card-by-card" mode in Gamma if you want more control over each slide</li>
+                  <li>• Use &quot;Card-by-card&quot; mode in Gamma if you want more control over each slide</li>
                   <li>• Add relevant images or diagrams to enhance visual appeal</li>
-                  <li>• The "---" separators in the content tell Gamma where to break slides</li>
+                  <li>• The &quot;---&quot; separators in the content tell Gamma where to break slides</li>
                 </ul>
               </div>
             </CardContent>
           </Card>
 
           {/* Done? Start fresh — large primary CTA at the very bottom so the
-              user doesn't have to scroll back up to begin a new appraisal. */}
+              user doesn&apos;t have to scroll back up to begin a new appraisal. */}
           <Card className="mt-6 bg-gradient-to-br from-blue-50 to-white border-blue-200">
             <CardContent className="py-8 px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="text-center sm:text-left">

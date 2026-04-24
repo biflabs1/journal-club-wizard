@@ -7,7 +7,6 @@ import {
   Users, BarChart3, BookOpen, Activity, Calendar, Sparkles, ChevronLeft,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -132,6 +131,11 @@ function ResidentSheet({
 
   useEffect(() => {
     if (!resident || !open) return;
+    let cancelled = false;
+    // Reset + load on open. Synchronous setState here is intentional —
+    // we're synchronizing local UI state with an external (Supabase) fetch
+    // keyed off the open/resident props.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoadingAppraisals(true);
     setAppraisals([]);
 
@@ -142,10 +146,15 @@ function ResidentSheet({
       .order("created_at", { ascending: false })
       .limit(10)
       .then(({ data }) => {
+        if (cancelled) return;
         setAppraisals((data as Appraisal[]) ?? []);
         setLoadingAppraisals(false);
       });
-  }, [resident?.user_id, open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resident, open, supabase]);
 
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
@@ -212,7 +221,7 @@ function ResidentSheet({
                             <AccordionContent className="pb-3 pt-1 space-y-3">
                               <div>
                                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
-                                  Learner's Input
+                                  Learner&apos;s Input
                                 </p>
                                 <p className="text-xs bg-muted rounded p-2 whitespace-pre-wrap">
                                   {section.userAttempt || "(Not answered)"}
@@ -253,6 +262,10 @@ function ResidentRoster({
   residents: ResidentSummary[];
   onSelect: (r: ResidentSummary) => void;
 }) {
+  // Capture "now" once per mount so the value is pure for this component
+  // instance (Date.now() called during render is flagged as impure).
+  const [nowMs] = useState(() => Date.now());
+
   if (residents.length === 0) {
     return (
       <Card>
@@ -291,7 +304,7 @@ function ResidentRoster({
             {residents.map((r) => {
               const lastActive = r.last_active ? new Date(r.last_active) : null;
               const daysAgo = lastActive
-                ? Math.floor((Date.now() - lastActive.getTime()) / 86_400_000)
+                ? Math.floor((nowMs - lastActive.getTime()) / 86_400_000)
                 : null;
 
               return (

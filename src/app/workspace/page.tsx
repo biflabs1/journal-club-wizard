@@ -59,7 +59,6 @@ const PdfViewer = dynamic(
 // ---------------------------------------------------------------------------
 
 function BoutiqueDesk() {
-  const router = useRouter();
   const { setArticleText, setPdfBlobUrl } = useJournalStore();
 
   const [articleInput, setArticleInput] = useState("");
@@ -743,7 +742,7 @@ export default function WorkspacePage() {
               Welcome to Journal Club
             </h1>
             <p className={`text-sm mt-1 ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`}>
-              Let's get you set up. This will take about 60 minutes total.
+              Let&apos;s get you set up. This will take about 60 minutes total.
             </p>
           </div>
 

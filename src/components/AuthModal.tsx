@@ -37,9 +37,10 @@ export function AuthModal() {
   // Mount-time safety net: if the modal re-mounts after a sign-out or
   // route change while `loading` was still true, clear it immediately.
   // Without this the button stays stuck on "Signing in…" forever.
-  // (Intentional one-shot state reset; same pattern used elsewhere in
-  // this file. Silencing the React 19 "no setState in effect" rule.)
-  // eslint-disable-next-line react-hooks/set-state-in-effect
+  // The setState-in-effect calls below are intentional, idempotent resets
+  // synchronizing local UI state with external auth events; the React 19
+  // "no setState in effect" rule does not apply.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     setLoading(false);
     setError(null);
@@ -62,6 +63,7 @@ export function AuthModal() {
     setError(null);
     setResendMessage(null);
   }, [tab]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const getDestination = useCallback(
     async (userId: string): Promise<string> => {

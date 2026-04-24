@@ -80,7 +80,7 @@ export async function checkSubscriptionLimit(
   // In production, fetch the profile from Supabase and evaluate credits.
   // ────────────────────────────────────────────────────────────────────────
 
-  const _userId = userId; // suppress unused-var lint until wired up
+  void userId; // intentionally unused until billing is wired up
 
   // Simulate an async DB call
   await Promise.resolve();
@@ -122,7 +122,7 @@ export function isInactiveSubscriptionStatus(
  *     .single();
  */
 export async function getProfile(userId: string): Promise<Profile | null> {
-  const _userId = userId;
+  void userId;
   await Promise.resolve();
   // Placeholder — returns null until Supabase is wired up.
   return null;

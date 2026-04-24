@@ -86,6 +86,9 @@ export function Navbar() {
   // Stable ref so the event listener always calls the latest loadUser
   const loadUserRef = useRef<() => void>(() => {});
 
+  // Canonical "after-hydration" pattern — required to avoid SSR/CSR
+  // markup mismatch when the dropdown mounts a portal.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { setMounted(true); }, []);
 
   // Position the portal dropdown under the trigger button

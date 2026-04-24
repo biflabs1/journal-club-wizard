@@ -163,6 +163,9 @@ export default function SettingsClient({
   // Individual Professional even after the DB/JWT both hold a new role.
   useEffect(() => {
     const next = toCanonicalRole(role);
+    // Intentional setState on prop change — this keeps the controlled
+    // <Select> in sync with the freshly-revalidated server role prop.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrentRole(next);
     setRoleInput(next);
   }, [role]);
@@ -330,7 +333,7 @@ export default function SettingsClient({
                     Program Access
                   </CardTitle>
                   <CardDescription>
-                    Manage your institution, view your team's progress, and share your invite code.
+                    Manage your institution, view your team&apos;s progress, and share your invite code.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
