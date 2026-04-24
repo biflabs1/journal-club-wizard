@@ -2,6 +2,67 @@
  * Type definitions for Journal Club Wizard
  */
 
+// ---------------------------------------------------------------------------
+// Multi-tenancy & SaaS types
+// ---------------------------------------------------------------------------
+
+export type SubscriptionTier = "free" | "individual" | "small_program" | "enterprise";
+export type SubscriptionStatus = "active" | "trialing" | "past_due" | "canceled" | "unpaid";
+/**
+ * The application-level role. As of the MVP consolidation we ship two
+ * real roles:
+ *
+ *   resident — the learner (individual professional / team member)
+ *   admin    — the program director / educator / institutional lead
+ *
+ * The legacy `"pd"` value still exists in older production rows and is
+ * treated as an alias of `"admin"` at every read site, but it is no
+ * longer a valid target for new writes.
+ */
+export type UserRole = "resident" | "admin";
+
+/**
+ * Represents a medical program or institution.
+ * Maps 1-to-1 with a Supabase `organizations` table row.
+ */
+export interface Organization {
+  id: string;
+  name: string;
+  stripe_customer_id: string | null;
+  subscription_status: SubscriptionStatus;
+  subscription_tier: SubscriptionTier;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * Extends the Supabase auth user with application-level profile data.
+ * Maps to a `profiles` table row joined on `auth.users.id`.
+ */
+export interface Profile {
+  user_id: string;
+  display_name: string;
+  /** Null for individual (non-institutional) subscribers */
+  organization_id: string | null;
+  role: UserRole;
+  /** Remaining AI calls this billing period */
+  monthly_ai_credits: number;
+  stripe_customer_id: string | null;
+  subscription_status: SubscriptionStatus;
+  subscription_tier: SubscriptionTier;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Minimal resident summary used for roster display in the PD dashboard */
+export interface ResidentSummary {
+  user_id: string;
+  display_name: string;
+  role: UserRole;
+  appraisals_this_month: number;
+  last_active: string | null;
+}
+
 /** Valid step IDs for the 9-section pedagogy */
 export type JournalClubStepId =
   | "pico"
@@ -28,6 +89,7 @@ export interface JournalClubStep {
   id: JournalClubStepId;
   title: string;
   shortDescription: string;
+  sectionIntro?: string;
   subSteps: SubStep[];
   aiSystemPrompt: string;
 }
@@ -45,6 +107,24 @@ export interface CompletedSection {
   aiResponse: string;
   finalSummaryBlock: string;
   completedAt: Date;
+  /** Set when the session is persisted to the database */
+  organization_id?: string | null;
+}
+
+/**
+ * A full appraisal session as stored in the database.
+ * `id` is the database row UUID; `user_id` identifies the author.
+ */
+export interface Appraisal {
+  id: string;
+  user_id: string;
+  organization_id: string | null;
+  article_title: string;
+  article_filename: string | null;
+  sections: CompletedSection[];
+  completed_steps: number;
+  created_at: string;
+  updated_at: string;
 }
 
 /** Presenter information */
@@ -170,8 +250,8 @@ export interface AnalyzeRequest {
 }
 
 export interface AnalyzeResponse {
-  assistantMessage: string;
-  finalSummaryBlock: string;
+  feedback: string;
+  slide_markdown: string;
 }
 
 /** Main application state interface */

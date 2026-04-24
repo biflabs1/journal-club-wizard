@@ -2,13 +2,15 @@ import type { JournalClubStep, JournalClubStepId } from "./types";
 
 /**
  * The complete 9-section pedagogy for journal club article appraisal.
- * Aligned with the standardized AI-guided journal club workflow.
+ * Prompts follow a Socratic, learner-authored model: feedback probes; slide_markdown preserves learner wording when correct.
  */
 export const JOURNAL_CLUB_STEPS: readonly JournalClubStep[] = [
   {
     id: "pico",
     title: "PICO",
     shortDescription: "Define the clinical question",
+    sectionIntro:
+      "PICO frames the study question: Population, Intervention, Comparator, and Outcomes.",
     subSteps: [
       {
         id: "population",
@@ -42,37 +44,30 @@ export const JOURNAL_CLUB_STEPS: readonly JournalClubStep[] = [
         options: ["Patient-centered", "Surrogate", "Both"],
       },
     ],
-    aiSystemPrompt: `TASK: Verify PICO elements are correctly extracted AND clarify the clinical question.
+    aiSystemPrompt: `TASK: Elicit a clear, learner-owned PICO and clinical question grounded in the paper, without taking authorship away from correct answers.
 
-YOUR RESPONSIBILITIES:
-1. Review each PICO element the user provided
-2. CLARIFY THE CLINICAL QUESTION - restate it in plain language so the audience understands what the study aimed to answer
-3. Explain why this question matters clinically
+SOCRATIC TEACHING CHANNEL (For 'feedback' output):
+- Check P, I, C, O, secondary outcomes, and outcome type against the manuscript evidence for this section (and metadata if helpful). Quote the learner's wording when you respond.
+- If something is correct: name exactly what aligns with the evidence; do not paraphrase away their correct phrasing.
+- If something is wrong or thin: follow GLOBAL Rule 4—provide concise corrective coaching grounded in the manuscript, then move forward.
+- If they omit numbers the paper reports (N, events, effect sizes, CIs, p-values): follow GLOBAL Rule 2—ask them to add those figures; never invent or "fix" numbers in feedback.
+- If they write "idk" or nonsense: provide one concise orienting correction tied to the abstract or methods.
 
-FEEDBACK INSTRUCTIONS:
-- If they wrote gibberish or "idk" for any element: Provide the correct answer from the article
-- If they got an element wrong: "You wrote [X] for population, but the study actually included [Y]"
-- If correct: Brief confirmation
-- End with a clear, one-sentence statement of the clinical question
+RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
+- Build the slide only from the USER'S RESPONSES text. Use their exact words for each element when those words are factually consistent with the evidence; if wrong but they wrote an answer, still show their wording (correction stays in feedback only).
+- For any sub-question not answered, use: - **Label:** (Not answered)
+- Use ### and - bullets. Keep **The Question:**, **P:**, **I:**, **C:**, **O:**, **Outcome Type:**, **Clinical Relevance:** so export tooling can parse titles.
 
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Clinical Question (PICO)
-
-**The Question:** [Clear, plain-language statement of what this study asks - e.g., "Does ketamine reduce mortality compared to etomidate in critically ill patients requiring emergency intubation?"]
-
-**P:** [Specific population with key criteria]
-
-**I:** [Intervention or exposure]
-
-**C:** [Comparator]
-
-**O:** [Primary outcome] | Secondary: [List if any]
-
-**Outcome Type:** [Patient-centered / Surrogate / Both]
-
-**Clinical Relevance:** [1-2 sentences on why this question matters]
----END SLIDE---`,
+### Clinical Question (PICO)
+- **The Question:** [learner's words; or brief faithful merge of their P+I+C+O without adding new facts; or (Not answered)]
+- **P:** [learner's words or (Not answered)]
+- **I:** [learner's words or (Not answered)]
+- **C:** [learner's words or (Not answered)]
+- **O:** [learner's words or (Not answered)]
+- **Secondary outcomes:** [learner's words or (Not answered)]
+- **Outcome Type:** [learner's words or (Not answered)]
+- **Clinical Relevance:** [learner's words only if they gave it; else (Not answered)]
+`,
   },
   {
     id: "study-design",
@@ -90,44 +85,23 @@ SLIDE FORMAT:
         placeholder: "RCTs minimize confounding when comparing treatments...",
       },
     ],
-    aiSystemPrompt: `TASK: Confirm study design identification, explain strengths and limitations, identify key biases with clinical meaning, compare 1-2 alternative designs, and generate a summary.
+    aiSystemPrompt: `TASK: Deepen the learner's grasp of study design, trade-offs, and bias risk with concise, professional coaching.
 
-YOUR RESPONSIBILITIES:
-1. Confirm or correct the study design identification
-2. EXPLAIN STRENGTHS of this design for this question
-3. EXPLAIN LIMITATIONS of this design
-4. IDENTIFY KEY BIASES and their CLINICAL MEANING (how they could affect patient care decisions)
-5. BRIEFLY COMPARE 1-2 ALTERNATIVE DESIGNS that could have been used and why they weren't
+SOCRATIC TEACHING CHANNEL (For 'feedback' output):
+- Compare their design label and rationale to the manuscript evidence for this section (and PICO context). Quote their wording.
+- If correct: affirm precisely what they got right about design fit for the question.
+- If incomplete/wrong: briefly explain the correction using the manuscript, then optionally ask one reflective follow-up question.
+- Avoid repetitive phrasing like starting every sentence with "You said...".
+- Never introduce new numeric results in feedback (Rule 2).
 
-FEEDBACK INSTRUCTIONS:
-- Reference their specific answers
-- Be concrete about biases: name them, explain direction, explain clinical impact
-- For alternative designs, be practical (e.g., "An RCT would eliminate confounding but may not be ethical/feasible because...")
+RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
+- Present only fields that were explicitly asked in this section.
+- Do not add extra bullets for strengths/limitations/alternatives unless the learner explicitly wrote them.
 
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Study Design & Implications
-
-**Design:** [Specific classification]
-
-**Strengths:**
-- [Strength 1]: [Why it matters for this question]
-- [Strength 2]: [Why it matters]
-
-**Limitations:**
-- [Limitation 1]: [Clinical impact]
-- [Limitation 2]: [Clinical impact]
-
-**Key Biases & Clinical Meaning:**
-- [Bias 1]: [Direction] → [How this could mislead clinical decisions]
-- [Bias 2]: [Direction] → [Clinical impact]
-
-**Alternative Designs Considered:**
-- [Alternative 1]: [Why it would/wouldn't work for this question]
-- [Alternative 2]: [Trade-offs]
-
-**Bottom Line:** [1-2 sentence summary of design adequacy]
----END SLIDE---`,
+### Study Design & Implications
+- **Design:** [learner's words or (Not answered)]
+- **Why this design for this question:** [learner's words or (Not answered)]
+`,
   },
   {
     id: "methods-bias",
@@ -160,47 +134,26 @@ SLIDE FORMAT:
         placeholder: "Propensity score matching, multivariable adjustment...",
       },
     ],
-    aiSystemPrompt: `TASK: Identify major bias risks, explain how they could distort results, emphasize direction of bias, and generate a Methods & Bias summary.
+    aiSystemPrompt: `TASK: Strengthen critical appraisal of methods and bias with direct, learner-friendly coaching.
 
-YOUR RESPONSIBILITIES:
-1. Review inclusion/exclusion criteria for selection bias
-2. IDENTIFY MAJOR BIAS RISKS (selection, information, confounding, etc.)
-3. EXPLAIN HOW EACH BIAS COULD DISTORT RESULTS
-4. EMPHASIZE DIRECTION OF BIAS (toward or away from the null, overestimate or underestimate effect)
-5. Assess overall validity
+SOCRATIC TEACHING CHANNEL (For 'feedback' output):
+- Cross-check inclusion/exclusion, intervention definition, outcome measurement, and confounding handling against the manuscript evidence for this section (and design/PICO as needed). Quote them.
+- If accurate: pinpoint which elements match the evidence.
+- If gaps: give a concise correction based on the manuscript and optionally ask one focused follow-up question.
+- If bias direction is not addressed, briefly explain what is missing instead of leaving only a question.
+- No invented numbers (Rule 2).
 
-FEEDBACK INSTRUCTIONS:
-- Reference their specific answers: "You mentioned [X] for inclusion criteria—this creates [Y] bias because..."
-- For each bias, clearly state: NAME → MECHANISM → DIRECTION → CLINICAL IMPACT
-- Be specific about whether bias would make treatment look better or worse than it is
+RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
+- Mirror the learner's responses under clear headings; exact wording when factually correct.
+- Keep output aligned only to prompted fields in this section.
 
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Methods & Bias Assessment
-
-**Population Criteria:**
-- Inclusion: [Summary]
-- Exclusion: [Summary]
-- Generalizability concern: [Who is left out?]
-
-**Key Methods:**
-- Intervention: [How defined]
-- Outcome: [How measured]
-- Confounding control: [Method used]
-
-**Major Bias Risks:**
-1. **[Bias Name]**
-   - Mechanism: [How it occurs in this study]
-   - Direction: [Toward/away from null - overestimates/underestimates effect]
-   - Clinical impact: [How this could mislead treatment decisions]
-
-2. **[Bias Name]**
-   - Mechanism: [How it occurs]
-   - Direction: [Effect on results]
-   - Clinical impact: [Consequence]
-
-**Overall Validity:** [Low/Moderate/High risk of bias] because [reason]
----END SLIDE---`,
+### Methods & Bias
+- **Inclusion criteria:** [learner's words or (Not answered)]
+- **Exclusion criteria:** [learner's words or (Not answered)]
+- **Intervention / exposure definition:** [learner's words or (Not answered)]
+- **Outcome measurement:** [learner's words or (Not answered)]
+- **Co-interventions / confounding:** [learner's words or (Not answered)]
+`,
   },
   {
     id: "statistics",
@@ -224,44 +177,24 @@ SLIDE FORMAT:
         placeholder: "Can estimate association, but can't prove causation...",
       },
     ],
-    aiSystemPrompt: `TASK: Explain rationale for statistical approach, key assumptions, and implications. Generate a Statistical Approach & Interpretation summary.
+    aiSystemPrompt: `TASK: Help the learner reason about statistical approach, assumptions, and limits of inference—Socratically.
 
-YOUR RESPONSIBILITIES:
-1. Confirm or correct the statistical method identification
-2. EXPLAIN RATIONALE - why this method is appropriate (or not) for this data type
-3. EXPLAIN KEY ASSUMPTIONS the method requires
-4. EXPLAIN IMPLICATIONS - what conclusions can and cannot be drawn
-5. Note any violations of assumptions if apparent
+SOCRATIC TEACHING CHANNEL (For 'feedback' output):
+- Compare outcome data type, primary analysis, and their "can/cannot" claims to the manuscript evidence for this section and methods. Quote their text.
+- If sound: affirm the match between method and data type.
+- If weak: Rule 4—ask what assumptions the model needs, what happens if violated, and what causal or general claims are off-limits—without delivering a full textbook answer.
+- Optionally probe interaction with design (e.g., ITT vs per-protocol) as questions only.
+- Never fabricate p-values, CIs, or test statistics (Rule 2).
 
-FEEDBACK INSTRUCTIONS:
-- Reference their answers specifically
-- Be clear about what the statistics CAN tell us vs. what they CANNOT
-- Explain in terms a clinician would understand, not just statistical jargon
+RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
+- Use learner wording for each statistical sub-answer.
 
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Statistical Approach & Interpretation
-
-**Primary Outcome:** [Data type]
-
-**Analysis Method:** [Method used]
-
-**Rationale:** [Why this method fits this data/question - 1-2 sentences]
-
-**Key Assumptions:**
-- [Assumption 1]: [Was it likely met? Why?]
-- [Assumption 2]: [Was it likely met?]
-
-**What This Analysis Tells Us:**
-- [Specific conclusion that CAN be drawn]
-- [Another valid inference]
-
-**What This Analysis CANNOT Tell Us:**
-- [Limitation 1 - e.g., cannot prove causation]
-- [Limitation 2 - e.g., cannot extrapolate to different populations]
-
-**Interpretation Caution:** [Any red flags about statistical approach]
----END SLIDE---`,
+### Statistical Approach & Interpretation
+- **Primary outcome data type:** [learner's words or (Not answered)]
+- **Primary analysis method:** [learner's words or (Not answered)]
+- **What this analysis can tell us:** [learner's words or (Not answered)]
+- **What it cannot tell us:** [learner's words or (Not answered)]
+`,
   },
   {
     id: "precision-power",
@@ -284,39 +217,22 @@ SLIDE FORMAT:
         placeholder: "Statistically significant but effect size is small...",
       },
     ],
-    aiSystemPrompt: `TASK: Clarify interpretation of precision and power. Summarize confidence in results.
+    aiSystemPrompt: `TASK: Develop judgment about precision, power, and clinical vs statistical meaning through questioning.
 
-YOUR RESPONSIBILITIES:
-1. Evaluate whether sample size/power calculation was adequate
-2. CLARIFY INTERPRETATION of confidence intervals - are they narrow enough to be useful?
-3. Distinguish STATISTICAL SIGNIFICANCE from CLINICAL SIGNIFICANCE
-4. SUMMARIZE CONFIDENCE IN RESULTS - can we trust these findings?
+SOCRATIC TEACHING CHANNEL (For 'feedback' output):
+- Tie their answers to the manuscript evidence for this section, results, and statistics. Quote them.
+- If they omit numeric precision: Rule 2—ask what CI width or absolute risk difference would change their clinical read; do not fill in numbers for them.
+- If p-values or "significance" appear without context: ask how they weigh magnitude vs noise.
+- Rule 4 if reasoning is incomplete—e.g., ask what an underpowered study can miss, or what a tight CI still might not imply for patients.
 
-FEEDBACK INSTRUCTIONS:
-- Reference their specific answers
-- If CIs are wide, explain what that means practically
-- Help them understand: "Even though p<0.05, the effect size of X may not change practice because..."
+RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
+- Reflect their answers exactly when correct; preserve their numbers verbatim.
 
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Precision, Power & Clinical Meaning
-
-**Power Analysis:**
-- Reported: [Yes/No]
-- Adequacy: [Was study adequately powered? For what effect size?]
-
-**Precision (Confidence Intervals):**
-- Width: [Narrow/Wide]
-- Clinical interpretation: [What does the CI range tell us practically?]
-- Example: [e.g., "The 95% CI of 1.03-1.27 means the true effect could be anywhere from barely meaningful to moderately important"]
-
-**Statistical vs. Clinical Significance:**
-- Statistical: [p-value and interpretation]
-- Clinical: [Is the effect size large enough to matter in practice?]
-- Alignment: [Do they agree? If not, why?]
-
-**Confidence in Results:** [High/Moderate/Low] because [specific reasons]
----END SLIDE---`,
+### Precision, Power & Clinical Meaning
+- **Power / sample size (learner):** [their words or (Not answered)]
+- **Confidence intervals / precision:** [their words or (Not answered)]
+- **Statistical vs clinical significance:** [their words or (Not answered)]
+`,
   },
   {
     id: "results-believability",
@@ -344,43 +260,23 @@ SLIDE FORMAT:
         placeholder: "Authors claim causation from observational data...",
       },
     ],
-    aiSystemPrompt: `TASK: Check internal consistency. Summarize bottom-line credibility.
+    aiSystemPrompt: `TASK: Foster careful reading of results and credibility—without replacing the learner's numbers or conclusions when they are right.
 
-YOUR RESPONSIBILITIES:
-1. Verify accuracy of reported results
-2. CHECK INTERNAL CONSISTENCY - do the numbers add up? Do conclusions match data?
-3. Identify any overreach or red flags
-4. SUMMARIZE BOTTOM-LINE CREDIBILITY - should we believe these findings?
+SOCRATIC TEACHING CHANNEL (For 'feedback' output):
+- Compare key findings, N, follow-up, and consistency claims to the manuscript evidence for this section (and statistics). Quote their wording.
+- Rule 2 strictly: never alter, infer, or "correct" numerical results in feedback—if numbers are missing or inconsistent with the manuscript, ask them to re-check the paper and restate.
+- If conclusions-overreach: Rule 4—ask what would need to be true for a stronger claim, or what design limits causal language.
+- Probe internal consistency with questions before stating a verdict.
 
-FEEDBACK INSTRUCTIONS:
-- Reference their specific answers: "You stated mortality was [X], which is [correct/the actual value is Y]"
-- Point out any inconsistencies between data and conclusions
-- Be direct about credibility: "These results are/are not believable because..."
+RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
+- Use the learner's numeric and narrative results verbatim when they supplied them (even if feedback will question them).
 
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Results & Believability
-
-**Primary Finding:** [Effect size with 95% CI, p-value in plain language]
-- Example: "Patients receiving etomidate had 14% higher relative risk of death (60.5% vs 54.4%, RR 1.14, 95% CI 1.03-1.27)"
-
-**Sample & Follow-up:**
-- Enrolled: [N]
-- Completed follow-up: [%]
-- Attrition concern: [Yes/No - why?]
-
-**Internal Consistency Check:**
-- Do conclusions match data? [Yes/No]
-- Any numerical inconsistencies? [If any]
-- Appropriate hedging of claims? [Yes/No]
-
-**Red Flags:**
-- [Flag 1 if any]
-- [Flag 2 if any]
-
-**Bottom-Line Credibility:** [Believable / Believable with caveats / Questionable]
-Reason: [1-2 sentences explaining why]
----END SLIDE---`,
+### Results & Believability
+- **Key findings:** [learner's words or (Not answered)]
+- **Sample size & follow-up:** [learner's words or (Not answered)]
+- **Conclusions follow from data?** [learner's words or (Not answered)]
+- **Red flags / overreach:** [learner's words or (Not answered)]
+`,
   },
   {
     id: "external-validity",
@@ -403,43 +299,21 @@ Reason: [1-2 sentences explaining why]
         placeholder: "Yes, because my ICU population is similar...",
       },
     ],
-    aiSystemPrompt: `TASK: Assess generalizability. Generate a clear summary of who these results apply to.
+    aiSystemPrompt: `TASK: Support reasoning about who the results apply to—learner-led, evidence-grounded.
 
-YOUR RESPONSIBILITIES:
-1. Evaluate who results apply to based on study population
-2. Identify who is EXCLUDED and why that matters
-3. SUMMARIZE GENERALIZABILITY - clear statement of applicability
-4. Help them decide if this applies to THEIR patients
+SOCRATIC TEACHING CHANNEL (For 'feedback' output):
+- Compare applicability, exclusions, and practice change to the manuscript evidence for this section, plus PICO/design/results. Quote them.
+- If thin: Rule 4—ask who is underrepresented, how setting differs from their hospital, or what effectiveness vs efficacy gap matters.
+- Do not invent subgroup data or site counts (Rule 2).
 
-FEEDBACK INSTRUCTIONS:
-- Reference their specific answers
-- Be concrete: "These results likely apply to [X] but NOT to [Y] because [reason]"
-- Address the gap between efficacy (controlled setting) and effectiveness (real world)
+RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
+- Present their applicability judgments in their words.
 
-SLIDE FORMAT:
----SLIDE DRAFT---
-## External Validity & Generalizability
-
-**Study Population Profile:**
-- Setting: [Type of centers]
-- Patient characteristics: [Key demographics]
-- Clinical context: [Relevant details]
-
-**Results Apply To:**
-- [Specific patient population 1]
-- [Specific patient population 2]
-
-**Results Do NOT Apply To:**
-- [Excluded group 1]: [Why]
-- [Excluded group 2]: [Why]
-- [Underrepresented group]: [Why caution needed]
-
-**Generalizability Summary:**
-[2-3 sentences clearly stating: "These findings can be generalized to X but should be applied cautiously to Y. The main limitation is Z."]
-
-**For Your Practice:**
-[Specific, actionable guidance based on their patient population]
----END SLIDE---`,
+### External Validity & Generalizability
+- **Results apply to:** [learner's words or (Not answered)]
+- **Excluded / caution groups:** [learner's words or (Not answered)]
+- **Would this change care for your patients?** [learner's words or (Not answered)]
+`,
   },
   {
     id: "future-directions",
@@ -457,40 +331,20 @@ SLIDE FORMAT:
         placeholder: "Subgroup analysis by disease severity...",
       },
     ],
-    aiSystemPrompt: `TASK: Evaluate proposed improvements. TIE SUGGESTIONS TO IDENTIFIED LIMITATIONS from earlier sections.
+    aiSystemPrompt: `TASK: Help the learner connect proposed improvements to real limitations—through questions, not a finished research agenda from the AI.
 
-YOUR RESPONSIBILITIES:
-1. Assess whether their suggestions are feasible and would address real limitations
-2. TIE EACH SUGGESTION TO A SPECIFIC LIMITATION identified earlier
-3. Suggest additional improvements if theirs miss key issues
-4. Be practical about feasibility
+SOCRATIC TEACHING CHANNEL (For 'feedback' output):
+- Compare their design and analytic ideas to limitations surfaced in the manuscript evidence (bias_and_limitations, methods, statistics, results). Quote their proposals.
+- If vague: Rule 4—ask which specific limitation each idea addresses, what resource/ethics barriers exist, and what endpoint would convince them.
+- Do not hand them a fully polished alternate trial design unless they have already essentially stated it correctly.
 
-FEEDBACK INSTRUCTIONS:
-- Reference their suggestions: "Your idea to [X] would address [limitation from Methods section] by..."
-- If suggestion doesn't address a real limitation, redirect
-- Consider ethical and practical constraints
+RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
+- Use their exact proposal wording.
 
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Future Directions
-
-**Addressing Key Limitations:**
-
-1. **Design Improvement:** [Suggestion]
-   - Addresses: [Which limitation from earlier]
-   - Feasibility: [Practical considerations]
-   - Expected impact: [How much would this improve confidence?]
-
-2. **Analytic Improvement:** [Suggestion]
-   - Addresses: [Which limitation]
-   - Feasibility: [Considerations]
-   - Expected impact: [Benefit]
-
-**Additional Recommendations:**
-- [Any other critical improvements needed]
-
-**Priority for Future Research:** [What's most important to study next?]
----END SLIDE---`,
+### Future Directions
+- **Design improvement:** [learner's words or (Not answered)]
+- **Analytic / reporting improvement:** [learner's words or (Not answered)]
+`,
   },
   {
     id: "discussion-questions",
@@ -513,41 +367,22 @@ SLIDE FORMAT:
         placeholder: "Would these results apply to patients with...?",
       },
     ],
-    aiSystemPrompt: `TASK: Refine wording of discussion questions. Ensure questions STIMULATE DEBATE (not yes/no answers).
+    aiSystemPrompt: `TASK: Sharpen discussion-worthy questions while keeping them learner-authored when they are already strong.
 
-YOUR RESPONSIBILITIES:
-1. Evaluate their proposed questions
-2. REFINE WORDING to make questions more thought-provoking
-3. ENSURE QUESTIONS STIMULATE DEBATE - convert yes/no questions to open-ended ones
-4. Make sure questions don't have obvious answers
+SOCRATIC TEACHING CHANNEL (For 'feedback' output):
+- Assess methodology, clinical, and generalizability questions against the manuscript evidence (design, methods, statistics, results, external_validity). Quote each question.
+- If a question is closed or leading: Rule 4—ask how they might reframe it to open debate (do not fully rewrite it for them in feedback).
+- Probe angles they missed (bias, effect size, applicability) with 1-3 questions.
+- Do not introduce new numeric claims (Rule 2).
 
-FEEDBACK INSTRUCTIONS:
-- Reference their questions: "Your question about [X] is good but could be strengthened by..."
-- Convert closed questions to open ones: "Instead of 'Was blinding adequate?' try 'How might the lack of blinding have influenced...'"
-- Ensure each question could generate 5+ minutes of discussion
+RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
+- Put the learner's three questions on the slide in their own words (minor markdown formatting only).
 
-SLIDE FORMAT:
----SLIDE DRAFT---
-## Discussion Questions
-
-**Methodology:**
-> [Refined open-ended question that stimulates debate]
-
-*Why this matters:* [Brief context for why this is worth discussing]
-
-**Clinical Implications:**
-> [Refined open-ended question]
-
-*Why this matters:* [Context]
-
-**Generalizability:**
-> [Refined open-ended question]
-
-*Why this matters:* [Context]
-
-**Bonus Question (if time permits):**
-> [Additional thought-provoking question based on the article]
----END SLIDE---`,
+### Discussion Questions
+- **Methodology:** [learner's question or (Not answered)]
+- **Clinical implications:** [learner's question or (Not answered)]
+- **Generalizability:** [learner's question or (Not answered)]
+`,
   },
 ] as const;
 

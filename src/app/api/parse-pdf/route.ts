@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractText } from "unpdf";
+import { requireApiUser } from "@/lib/apiAuth";
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireApiUser();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
 

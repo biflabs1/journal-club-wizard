@@ -9,6 +9,24 @@ import type {
 } from "./types";
 import { JOURNAL_CLUB_STEPS } from "./journalClubSteps";
 
+/**
+ * Payload accepted by `loadAppraisal` — the minimum needed to rehydrate the
+ * workspace into a "review mode" view of a previously-saved appraisal.
+ *
+ * NOTE: We deliberately do NOT receive `articleText` or a real `evidenceMap`
+ * — those aren't persisted to the `appraisals` table, only the per-section
+ * AI feedback and slide drafts are. The store inserts sentinel values so:
+ *   - the BoutiqueDesk upload screen does not show (articleText is non-null)
+ *   - the "Preparing your article" distillation gate does not fire
+ *     (evidenceMap is non-null)
+ * The user can still navigate every section, copy slide drafts, and re-export.
+ */
+export interface LoadAppraisalPayload {
+  presenterInfo: PresenterInfo;
+  articleFileName: string | null;
+  completedSections: CompletedSection[];
+}
+
 interface JournalStore {
   // Setup state
   articleText: string | null;
@@ -44,6 +62,7 @@ interface JournalStore {
   updateCompletedSection: (section: CompletedSection) => void;
   setIsAnalyzing: (analyzing: boolean) => void;
   reset: () => void;
+  loadAppraisal: (payload: LoadAppraisalPayload) => void;
 
   // Computed helpers
   getCurrentStep: () => JournalClubStep | null;
@@ -132,6 +151,39 @@ export const useJournalStore = create<JournalStore>()(
         })),
 
       setIsAnalyzing: (analyzing: boolean) => set({ isAnalyzing: analyzing }),
+
+      loadAppraisal: ({ presenterInfo, articleFileName, completedSections }) => {
+        const { pdfBlobUrl } = get();
+        if (pdfBlobUrl) {
+          URL.revokeObjectURL(pdfBlobUrl);
+        }
+        set({
+          // Sentinel article text — non-empty so we skip BoutiqueDesk, but
+          // clearly labelled so the side-panel preview doesn't pretend to
+          // be the original manuscript.
+          articleText:
+            "[Saved appraisal — the original article isn't stored. " +
+            "Slide drafts and coach feedback below were generated during the original session.]",
+          articleFileName,
+          pdfBlobUrl: null,
+          presenterInfo,
+          hasCompletedWelcome: true,
+          startTime: Date.now(),
+          // Sentinel evidence map — non-null so the workspace skips the
+          // "Preparing your article" gate. Re-submitting a section in
+          // review mode will produce poor coaching (no real evidence to
+          // ground it), which is acceptable since the section is already
+          // completed and the user is here to review/export.
+          evidenceMap: { extracted_at: new Date().toISOString() },
+          isDistilling: false,
+          distillError: null,
+          currentStepIndex: 0,
+          currentSubStepIndex: 0,
+          currentSubStepAnswers: {},
+          completedSections,
+          isAnalyzing: false,
+        });
+      },
 
       reset: () => {
         const { pdfBlobUrl } = get();

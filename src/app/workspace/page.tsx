@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, useRef } from "react";
+import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import ReactMarkdown from "react-markdown";
@@ -25,31 +25,274 @@ import {
   Clock,
   User,
   RefreshCw,
+  CloudUpload,
+  Upload,
+  Link2,
+  AlertCircle,
+  BookOpen,
+  LogOut,
+  History,
+  Settings,
+  Lock,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { PdfViewer } from "@/components/PdfViewer";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import dynamic from "next/dynamic";
 import { useJournalStore } from "@/lib/store";
 import { JOURNAL_CLUB_STEPS, TOTAL_STEPS } from "@/lib/journalClubSteps";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { enrichPicoSlide } from "@/lib/slideMarkdown";
 import { useTheme } from "@/components/ThemeProvider";
+import { createClient } from "@/lib/supabase/client";
+import { getHomeRouteForRole } from "@/lib/auth";
+import { getPresentationTitle } from "@/lib/articleTitle";
+import type { UserRole } from "@/lib/types";
 
-// Extract article title from text (usually the first substantial line)
-function extractArticleTitle(text: string): string {
-  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-  
-  for (let i = 0; i < Math.min(10, lines.length); i++) {
-    const line = lines[i];
-    if (line.length > 20 && line.length < 200 && 
-        !line.match(/^\d{4}/) &&
-        !line.match(/^(JAMA|BMJ|Lancet|NEJM)/i) &&
-        !line.match(/^(doi|http|www)/i) &&
-        !line.match(/^(original|research|article|investigation)/i)) {
-      return line.length > 100 ? line.substring(0, 97) + "..." : line;
+const PdfViewer = dynamic(
+  () => import("@/components/PdfViewer").then((m) => m.PdfViewer),
+  { ssr: false }
+);
+
+// ---------------------------------------------------------------------------
+// Boutique Desk — the focused, distraction-free upload zone
+// ---------------------------------------------------------------------------
+
+function BoutiqueDesk() {
+  const router = useRouter();
+  const { setArticleText, setPdfBlobUrl } = useJournalStore();
+
+  const [articleInput, setArticleInput] = useState("");
+  const [inputMode, setInputMode] = useState<"upload" | "paste" | "url">("upload");
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [urlInput, setUrlInput] = useState("");
+  const [urlError, setUrlError] = useState<string | null>(null);
+
+  const pdfFileRef = useRef<File | null>(null);
+  const canStart = articleInput.trim().length > 0;
+
+  const handleFileUpload = useCallback(async (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      alert("Please upload a PDF file");
+      return;
     }
-  }
-  
-  return lines[0]?.substring(0, 60) || "Article";
+    setIsLoading(true);
+    setFileName(file.name);
+    pdfFileRef.current = file;
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/parse-pdf", { method: "POST", body: formData });
+      if (!res.ok) throw new Error("Failed to parse PDF");
+      const { text } = await res.json();
+      setArticleInput(text);
+    } catch {
+      alert("Failed to parse PDF. Please try pasting the text instead.");
+      setFileName(null);
+      pdfFileRef.current = null;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const handleUrlFetch = async () => {
+    if (!urlInput.trim()) return;
+    setIsLoading(true);
+    setUrlError(null);
+    try {
+      const res = await fetch("/api/fetch-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: urlInput.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to fetch article");
+      setArticleInput(data.text);
+    } catch (error) {
+      setUrlError(error instanceof Error ? error.message : "Failed to fetch article from URL");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setIsDragging(false);
+      const file = e.dataTransfer.files[0];
+      if (file) handleFileUpload(file);
+    },
+    [handleFileUpload]
+  );
+
+  const handleStart = () => {
+    if (pdfFileRef.current) {
+      setPdfBlobUrl(URL.createObjectURL(pdfFileRef.current));
+    } else {
+      setPdfBlobUrl(null);
+    }
+    setArticleText(articleInput.trim(), fileName ?? undefined);
+  };
+
+  const modes = [
+    { mode: "upload" as const, icon: Upload, label: "PDF" },
+    { mode: "paste" as const, icon: FileText, label: "Text" },
+    { mode: "url" as const, icon: Link2, label: "URL" },
+  ];
+
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[calc(100vh-3.5rem)] px-4">
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, ease: [0.25, 0.4, 0.25, 1] }}
+        className="w-full max-w-xl text-center mb-8"
+      >
+        <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight text-[#2D2A26]">
+          What are we appraising today?
+        </h1>
+        <p className="mt-3 text-sm text-stone-400">
+          Upload a PDF, paste article text, or fetch from a URL.
+        </p>
+      </motion.div>
+
+      <motion.div
+        initial={{ opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: 0.15, ease: [0.25, 0.4, 0.25, 1] }}
+        className="w-full max-w-xl bg-white rounded-2xl border border-stone-200 p-6 shadow-md"
+      >
+        {/* Mode toggles */}
+        <div className="flex gap-2 mb-5 justify-center">
+          {modes.map(({ mode, icon: Icon, label }) => (
+            <button
+              key={mode}
+              onClick={() => setInputMode(mode)}
+              className={`h-8 px-4 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all border ${
+                inputMode === mode
+                  ? "bg-[#2D2A26] text-[#FDFBF7] border-[#2D2A26]"
+                  : "bg-transparent text-stone-500 border-stone-200 hover:border-stone-400 hover:text-stone-700"
+              }`}
+            >
+              <Icon className="w-3 h-3" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* Input area */}
+        {inputMode === "upload" ? (
+          <div
+            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            className={`relative h-[180px] rounded-xl flex flex-col items-center justify-center gap-2 transition-colors border border-dashed ${
+              isDragging ? "border-stone-400 bg-stone-50" : "border-stone-200 hover:border-stone-300"
+            }`}
+          >
+            {isLoading ? (
+              <div className="text-center">
+                <Loader2 className="w-5 h-5 text-stone-400 animate-spin mx-auto mb-2" />
+                <p className="text-xs text-stone-400">Extracting text...</p>
+              </div>
+            ) : fileName ? (
+              <div className="text-center px-4">
+                <FileText className="w-5 h-5 text-stone-500 mx-auto mb-2" />
+                <p className="text-sm font-medium text-stone-700">{fileName}</p>
+                <p className="text-xs text-stone-400 mt-1">{articleInput.length.toLocaleString()} characters</p>
+                <button
+                  onClick={() => { setFileName(null); setArticleInput(""); pdfFileRef.current = null; }}
+                  className="mt-2 text-xs text-stone-400 hover:text-stone-600 transition-colors"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <>
+                <Upload className="w-6 h-6 text-stone-300" />
+                <p className="text-sm text-stone-400">Drop a PDF here or click to browse</p>
+                <p className="text-[10px] text-stone-300">Supports published research articles</p>
+                <input
+                  type="file"
+                  accept=".pdf"
+                  onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFileUpload(f); }}
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                />
+              </>
+            )}
+          </div>
+        ) : inputMode === "paste" ? (
+          <div className="h-[180px] flex flex-col">
+            <Textarea
+              placeholder="Paste article text here..."
+              value={articleInput}
+              onChange={(e) => setArticleInput(e.target.value)}
+              className="flex-1 rounded-xl resize-none text-sm bg-transparent border-stone-200 hover:border-stone-300 focus:border-stone-400 placeholder:text-stone-300 text-stone-700"
+            />
+            {articleInput && (
+              <p className="text-xs text-right mt-1.5 text-stone-400">{articleInput.length.toLocaleString()} characters</p>
+            )}
+          </div>
+        ) : (
+          <div className="h-[180px] flex flex-col justify-center space-y-3">
+            <div className="flex gap-2">
+              <Input
+                type="url"
+                placeholder="https://pubmed.ncbi.nlm.nih.gov/..."
+                value={urlInput}
+                onChange={(e) => { setUrlInput(e.target.value); setUrlError(null); }}
+                className="flex-1 h-10 rounded-xl text-sm bg-transparent border-stone-200 hover:border-stone-300 focus:border-stone-400 placeholder:text-stone-300 text-stone-700"
+              />
+              <button
+                onClick={handleUrlFetch}
+                disabled={!urlInput.trim() || isLoading}
+                className="h-10 px-5 rounded-full text-sm font-medium bg-[#2D2A26] text-[#FDFBF7] hover:bg-stone-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Fetch"}
+              </button>
+            </div>
+            {urlError && (
+              <div className="flex items-start gap-2 p-2 rounded-lg bg-red-50 border border-red-100">
+                <AlertCircle className="w-3.5 h-3.5 text-red-400 mt-0.5 shrink-0" />
+                <p className="text-xs text-red-500">{urlError}</p>
+              </div>
+            )}
+            {articleInput && !urlError && (
+              <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-100">
+                <p className="text-xs text-emerald-600">Fetched {articleInput.length.toLocaleString()} characters</p>
+              </div>
+            )}
+            {!urlError && !articleInput && (
+              <p className="text-[10px] text-stone-400 leading-relaxed">
+                URL extraction may not work for paywalled sites. For best results, upload the PDF.
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Start button */}
+        <div className="flex justify-center pt-5">
+          <motion.button
+            onClick={handleStart}
+            disabled={!canStart}
+            whileHover={canStart ? { scale: 1.02 } : {}}
+            whileTap={canStart ? { scale: 0.98 } : {}}
+            className={`px-7 py-2.5 rounded-full font-medium text-sm flex items-center gap-2 transition-colors ${
+              canStart
+                ? "bg-[#2D2A26] text-[#FDFBF7] hover:bg-stone-800"
+                : "bg-stone-100 text-stone-300 cursor-not-allowed"
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            Start Appraisal
+            <ArrowRight className="w-4 h-4" />
+          </motion.button>
+        </div>
+      </motion.div>
+    </div>
+  );
 }
 
 // Format time as mm:ss
@@ -61,6 +304,7 @@ function formatTime(seconds: number): string {
 
 export default function WorkspacePage() {
   const router = useRouter();
+  const supabase = createClient();
   const {
     articleText,
     articleFileName,
@@ -96,7 +340,11 @@ export default function WorkspacePage() {
   const [copied, setCopied] = useState(false);
   const [isPdfVisible, setIsPdfVisible] = useState(false);
   const [isSectionsOpen, setIsSectionsOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [elapsedTime, setElapsedTime] = useState(0);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle");
+  const [homeRoute, setHomeRoute] = useState("/dashboard/learner");
   
   // Welcome screen state
   const [presenterName, setPresenterName] = useState(presenterInfo?.name || "");
@@ -117,10 +365,21 @@ export default function WorkspacePage() {
     (s) => s.stepId === currentStep?.id
   );
 
+  // ── Section lock ─────────────────────────────────────────────────────────
+  // Once the user has submitted a section for analysis, it is locked: they
+  // can navigate the sub-steps to review what they wrote, but cannot edit
+  // the answers or re-submit. This keeps the saved record honest (no
+  // silent rewrites of the original answers + AI feedback) and removes the
+  // accidental-edit-on-back-navigation footgun the user reported.
+  //
+  // The lock is purely UI — the data is unchanged. To "unlock" we'd need
+  // an explicit Reset action, which is out of scope here.
+  const isLocked = Boolean(completedSection);
+
   const extractedTitle = useMemo(() => {
     if (!articleText) return "Article";
-    return extractArticleTitle(articleText);
-  }, [articleText]);
+    return getPresentationTitle(articleText, evidenceMap, evidenceMap?.meta?.title);
+  }, [articleText, evidenceMap]);
 
   const progressPercentage = useMemo(() => {
     return Math.round((completedSections.length / TOTAL_STEPS) * 100);
@@ -137,19 +396,47 @@ export default function WorkspacePage() {
     return () => clearInterval(interval);
   }, [startTime]);
 
-  // Initialize article title from extracted
+  // Resolve role-aware home route for Exit/Back actions.
   useEffect(() => {
-    if (extractedTitle && !articleTitleInput) {
+    let mounted = true;
+
+    async function resolveHomeRoute() {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session) return;
+
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("user_id", session.user.id)
+          .single();
+
+        if (!mounted) return;
+        const role = (profile?.role as UserRole) ?? "resident";
+        setHomeRoute(getHomeRouteForRole(role));
+      } catch {
+        // Keep default learner route on transient auth/network failures.
+      }
+    }
+
+    resolveHomeRoute();
+    return () => {
+      mounted = false;
+    };
+  }, [supabase]);
+
+  // Keep the title field in sync with extractedTitle when the user hasn't manually
+  // overridden it. This also fires when the evidenceMap arrives and upgrades the
+  // suggestion from a raw text heuristic to a full presentation title.
+  useEffect(() => {
+    if (useExtractedTitle && extractedTitle) {
       setArticleTitleInput(extractedTitle);
     }
-  }, [extractedTitle, articleTitleInput]);
+  }, [extractedTitle, useExtractedTitle]);
 
-  // Redirect if not set up
-  useEffect(() => {
-    if (!articleText) {
-      router.push("/");
-    }
-  }, [articleText, router]);
+  // No redirect — if no article, we show the Boutique Desk below.
 
   // One-time distillation (evidence map) after welcome is completed
   useEffect(() => {
@@ -206,7 +493,9 @@ export default function WorkspacePage() {
   useEffect(() => {
     if (completedSection) {
       setCurrentAiResponse(completedSection.aiResponse);
-      setSlideDraft(completedSection.finalSummaryBlock);
+      // Apply PICO fallback synthesis on read — covers sections saved
+      // before the enrichment helper existed as well as fresh ones.
+      setSlideDraft(enrichPicoSlide(completedSection.finalSummaryBlock));
     } else {
       setCurrentAiResponse(null);
       setSlideDraft(null);
@@ -214,32 +503,55 @@ export default function WorkspacePage() {
     setCurrentAnswer("");
   }, [currentStepIndex, completedSection]);
 
-  // Load answer for current substep and auto-focus
+  // Load answer for current substep and auto-focus.
+  //
+  // Two sources of truth, in priority order:
+  //   1. completedSection.subStepAnswers — set when the user submitted this
+  //      section. Survives navigating away and back, and is what we want
+  //      to display in locked/review mode.
+  //   2. currentSubStepAnswers — the transient in-progress draft, only
+  //      meaningful for sections the user hasn't submitted yet.
+  // We never auto-focus when the section is locked: focusing a disabled
+  // textarea is meaningless and gives a misleading "you can type here" cue.
   useEffect(() => {
-    if (currentSubStep && currentSubStepAnswers[currentSubStep.id]) {
-      setCurrentAnswer(currentSubStepAnswers[currentSubStep.id]);
-    } else {
+    if (!currentSubStep) {
       setCurrentAnswer("");
+      return;
     }
-    // Auto-focus the textarea when question changes
-    setTimeout(() => {
-      textareaRef.current?.focus();
-    }, 100);
-  }, [currentSubStepIndex, currentSubStep, currentSubStepAnswers]);
+    const savedAnswer = completedSection?.subStepAnswers?.[currentSubStep.id];
+    const draftAnswer = currentSubStepAnswers[currentSubStep.id];
+    setCurrentAnswer(savedAnswer ?? draftAnswer ?? "");
+
+    if (!isLocked) {
+      setTimeout(() => {
+        textareaRef.current?.focus();
+      }, 100);
+    }
+  }, [currentSubStepIndex, currentSubStep, currentSubStepAnswers, completedSection, isLocked]);
 
   const handleWelcomeSubmit = () => {
     const finalTitle = useExtractedTitle ? extractedTitle : articleTitleInput;
     setPresenterInfo({
       name: presenterName.trim() || "Anonymous",
-      trainingLevel: trainingLevel.trim() || "Resident",
+      trainingLevel: trainingLevel.trim() || "Professional",
       articleTitle: finalTitle,
     });
     completeWelcome();
   };
 
   const handleNext = async () => {
-    if (!currentAnswer.trim() || !currentSubStep) return;
+    if (!currentSubStep) return;
 
+    // Locked section → "Next" is a navigation-only button; never write
+    // back into the store and never trigger a re-submit.
+    if (isLocked) {
+      if (!isLastSubStep) {
+        setCurrentSubStepIndex(currentSubStepIndex + 1);
+      }
+      return;
+    }
+
+    if (!currentAnswer.trim()) return;
     setSubStepAnswer(currentSubStep.id, currentAnswer.trim());
 
     if (isLastSubStep) {
@@ -290,21 +602,20 @@ export default function WorkspacePage() {
         throw new Error(data.error || "Analysis failed");
       }
 
-      const slideMatch = data.assistantMessage.match(/---SLIDE DRAFT---([\s\S]*?)---END SLIDE---/);
-      const extractedSlide = slideMatch ? slideMatch[1].trim() : null;
-      const coachFeedback = data.assistantMessage
-        .replace(/---SLIDE DRAFT---[\s\S]*?---END SLIDE---/, "")
-        .trim();
+      // Synthesize a PICO fallback for "The Question" before persisting
+      // so the slide is correct in-session AND on later reloads. If the
+      // model already provided a good question this is a no-op.
+      const enrichedSlide = enrichPicoSlide(data.slide_markdown);
 
-      setCurrentAiResponse(coachFeedback);
-      setSlideDraft(extractedSlide || data.finalSummaryBlock);
+      setCurrentAiResponse(data.feedback);
+      setSlideDraft(enrichedSlide);
 
       const sectionData = {
         stepId: currentStep.id,
         userAttempt: combinedAttempt,
         subStepAnswers: allAnswers,
-        aiResponse: coachFeedback,
-        finalSummaryBlock: extractedSlide || data.finalSummaryBlock || "",
+        aiResponse: data.feedback,
+        finalSummaryBlock: enrichedSlide,
         completedAt: new Date(),
       };
 
@@ -334,7 +645,10 @@ export default function WorkspacePage() {
 
   const handleBack = () => {
     if (currentSubStepIndex > 0) {
-      if (currentAnswer.trim()) {
+      // Don't overwrite the locked record with whatever happens to be
+      // sitting in the textarea (which, in locked mode, is just the saved
+      // answer rendered read-only — but defensively skip the write anyway).
+      if (!isLocked && currentAnswer.trim()) {
         setSubStepAnswer(currentSubStep!.id, currentAnswer.trim());
       }
       setCurrentSubStepIndex(currentSubStepIndex - 1);
@@ -355,7 +669,9 @@ export default function WorkspacePage() {
   };
 
   const navigateToSubStep = (subStepIdx: number) => {
-    if (currentAnswer.trim() && currentSubStep) {
+    // Same guard as handleBack: never write back a draft when the section
+    // is already locked.
+    if (!isLocked && currentAnswer.trim() && currentSubStep) {
       setSubStepAnswer(currentSubStep.id, currentAnswer.trim());
     }
     setCurrentSubStepIndex(subStepIdx);
@@ -369,20 +685,46 @@ export default function WorkspacePage() {
     }
   };
 
+  const handleSaveAppraisal = async () => {
+    if (completedSections.length === 0) return;
+    setIsSaving(true);
+    setSaveStatus("idle");
+    try {
+      const finalTitle = presenterInfo?.articleTitle || extractedTitle || "Untitled Article";
+      const response = await fetch("/api/save-appraisal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          article_title: finalTitle,
+          article_filename: articleFileName ?? null,
+          sections: completedSections,
+        }),
+      });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to save");
+      }
+      setSaveStatus("saved");
+    } catch {
+      setSaveStatus("error");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const allCompleted = completedSections.length === TOTAL_STEPS;
 
-  if (!articleText) return null;
+  // ── Boutique Desk: no article loaded yet ──────────────────────────────────
+  if (!articleText) {
+    return <BoutiqueDesk />;
+  }
 
   // Welcome Screen (unlabeled)
   if (!hasCompletedWelcome) {
     return (
       <div className={`min-h-screen flex items-center justify-center p-6 ${
-        theme === "dark" ? "bg-zinc-950" : "bg-slate-50"
+        theme === "dark" ? "bg-zinc-950" : "bg-background"
       }`}>
-        <div className="absolute top-4 right-4">
-          <ThemeToggle />
-        </div>
-        
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -441,13 +783,16 @@ export default function WorkspacePage() {
               >
                 <option value="">Select your level</option>
                 <option value="Medical Student">Medical Student</option>
-                <option value="Intern">Intern</option>
-                <option value="PGY-1">PGY-1</option>
+                <option value="PGY-1 / Intern">PGY-1 / Intern</option>
                 <option value="PGY-2">PGY-2</option>
                 <option value="PGY-3">PGY-3</option>
                 <option value="PGY-4">PGY-4</option>
                 <option value="Fellow">Fellow</option>
                 <option value="Attending">Attending</option>
+                <option value="Researcher">Researcher</option>
+                <option value="Advanced Practice Provider">Advanced Practice Provider</option>
+                <option value="Pharmacist">Pharmacist</option>
+                <option value="Other Professional">Other Professional</option>
               </select>
             </div>
 
@@ -488,7 +833,7 @@ export default function WorkspacePage() {
                 )}
               </div>
               <p className={`text-xs mt-1.5 ${theme === "dark" ? "text-zinc-500" : "text-slate-400"}`}>
-                Auto-extracted from your document. Click to edit if needed.
+                AI-generated presentation title (Hook: Key Terms in Context). Edit anytime.
               </p>
             </div>
 
@@ -514,7 +859,7 @@ export default function WorkspacePage() {
           }`}>
             <Button
               variant="ghost"
-              onClick={() => router.push("/")}
+              onClick={() => router.push(homeRoute)}
               className={theme === "dark" ? "text-zinc-400 hover:text-zinc-200" : "text-slate-500 hover:text-slate-700"}
             >
               <ChevronLeft className="w-4 h-4 mr-1" />
@@ -539,13 +884,9 @@ export default function WorkspacePage() {
     return (
       <div
         className={`min-h-screen flex items-center justify-center p-6 ${
-          theme === "dark" ? "bg-zinc-950" : "bg-slate-50"
+          theme === "dark" ? "bg-zinc-950" : "bg-background"
         }`}
       >
-        <div className="absolute top-4 right-4">
-          <ThemeToggle />
-        </div>
-
         <div
           className={`w-full max-w-lg rounded-xl overflow-hidden shadow-2xl ${
             theme === "dark"
@@ -598,7 +939,7 @@ export default function WorkspacePage() {
                   >
                     Retry
                   </button>
-                  <Button variant="ghost" onClick={() => router.push("/")}>
+                  <Button variant="ghost" onClick={() => router.push(homeRoute)}>
                     Back
                   </Button>
                 </div>
@@ -620,7 +961,7 @@ export default function WorkspacePage() {
   return (
     <div className="min-h-screen bg-workspace flex flex-col">
       {/* Header */}
-      <header className={`h-12 border-b backdrop-blur-sm flex items-center px-4 shrink-0 ${
+      <header className={`h-12 border-b backdrop-blur-sm flex items-center px-4 shrink-0 relative z-[90] ${
         theme === "dark" 
           ? "border-zinc-800 bg-zinc-950/90" 
           : "border-slate-200 bg-white/90"
@@ -629,7 +970,7 @@ export default function WorkspacePage() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => router.push("/")}
+            onClick={() => router.push(homeRoute)}
             className={`h-8 px-2 shrink-0 ${
               theme === "dark"
                 ? "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
@@ -663,26 +1004,115 @@ export default function WorkspacePage() {
           
           {/* Presenter & Time */}
           <div className="flex items-center gap-3">
-            {presenterInfo?.name && (
-              <span className={`text-xs flex items-center gap-1.5 ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
+            {/* Profile badge with dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
+                className={`flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs transition-colors ${
+                  theme === "dark"
+                    ? "bg-zinc-800/60 hover:bg-zinc-700 text-zinc-300"
+                    : "bg-slate-100 hover:bg-slate-200 text-slate-600"
+                }`}
+              >
                 <User className="w-3.5 h-3.5" />
-                {presenterInfo.name}
-              </span>
-            )}
+                <span>{presenterInfo?.trainingLevel || presenterInfo?.name || "Profile"}</span>
+                <ChevronDown className={`w-3 h-3 transition-transform ${isProfileMenuOpen ? "rotate-180" : ""}`} />
+              </button>
+
+              <AnimatePresence>
+                {isProfileMenuOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-[95]"
+                      onClick={() => setIsProfileMenuOpen(false)}
+                    />
+                    <motion.div
+                      initial={{ opacity: 0, y: -8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.13 }}
+                      className={`absolute left-0 top-full mt-2 w-52 rounded-lg shadow-xl z-[110] overflow-hidden ${
+                        theme === "dark"
+                          ? "bg-zinc-900 border border-zinc-700"
+                          : "bg-white border border-slate-200"
+                      }`}
+                    >
+                      {/* Identity header */}
+                      {(presenterInfo?.name || presenterInfo?.trainingLevel) && (
+                        <div className={`px-3 py-2.5 border-b ${theme === "dark" ? "border-zinc-800" : "border-slate-100"}`}>
+                          {presenterInfo?.name && (
+                            <p className={`text-xs font-semibold truncate ${theme === "dark" ? "text-zinc-200" : "text-slate-800"}`}>
+                              {presenterInfo.name}
+                            </p>
+                          )}
+                          {presenterInfo?.trainingLevel && (
+                            <p className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-400"}`}>
+                              {presenterInfo.trainingLevel}
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Menu items */}
+                      <div className="p-1">
+                        <button
+                          onClick={() => { setIsProfileMenuOpen(false); router.push("/dashboard/learner"); }}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-colors ${
+                            theme === "dark"
+                              ? "text-zinc-300 hover:bg-zinc-800"
+                              : "text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          <History className="w-4 h-4 shrink-0" />
+                          Appraisal History
+                        </button>
+                        <button
+                          onClick={() => { setIsProfileMenuOpen(false); router.push("/settings"); }}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-colors ${
+                            theme === "dark"
+                              ? "text-zinc-300 hover:bg-zinc-800"
+                              : "text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          <Settings className="w-4 h-4 shrink-0" />
+                          Settings
+                        </button>
+
+                        <div className={`my-1 h-px ${theme === "dark" ? "bg-zinc-800" : "bg-slate-100"}`} />
+
+                        <button
+                          onClick={async () => {
+                            setIsProfileMenuOpen(false);
+                            await supabase.auth.signOut();
+                            router.push("/");
+                          }}
+                          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm transition-colors ${
+                            theme === "dark"
+                              ? "text-red-400 hover:bg-zinc-800"
+                              : "text-red-600 hover:bg-red-50"
+                          }`}
+                        >
+                          <LogOut className="w-4 h-4 shrink-0" />
+                          Sign Out
+                        </button>
+                      </div>
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
+            </div>
+
             <span className={`text-xs flex items-center gap-1.5 font-mono ${
               theme === "dark" ? "text-zinc-500" : "text-slate-500"
             }`}>
               <Clock className="w-3.5 h-3.5" />
-              {formatTime(elapsedTime)} / ~60 min
+              {formatTime(elapsedTime)}
             </span>
           </div>
         </div>
 
         {/* Progress & Sections Dropdown */}
         <div className="flex items-center gap-3 shrink-0">
-          {/* Theme Toggle */}
-          <ThemeToggle />
-          
           {/* Sections Dropdown */}
           <div className="relative">
             <button
@@ -710,7 +1140,7 @@ export default function WorkspacePage() {
               {isSectionsOpen && (
                 <>
                   <div 
-                    className="fixed inset-0 z-40" 
+                    className="fixed inset-0 z-[95]" 
                     onClick={() => setIsSectionsOpen(false)}
                   />
                   <motion.div
@@ -718,7 +1148,7 @@ export default function WorkspacePage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.15 }}
-                    className={`absolute right-0 top-full mt-2 w-72 rounded-lg shadow-xl z-50 overflow-hidden ${
+                    className={`absolute right-0 top-full mt-2 w-72 rounded-lg shadow-xl z-[110] overflow-hidden ${
                       theme === "dark"
                         ? "bg-zinc-900 border border-zinc-700"
                         : "bg-white border border-slate-200"
@@ -828,7 +1258,7 @@ export default function WorkspacePage() {
         {/* Center Panel - Active Workspace (Now Full Width) */}
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Step Navigation */}
-          <div className={`h-14 px-4 border-b flex items-center justify-between shrink-0 ${
+          <div className={`min-h-[72px] px-4 py-2 border-b flex items-center justify-between shrink-0 ${
             theme === "dark"
               ? "border-zinc-800 bg-zinc-950/50"
               : "border-slate-200 bg-slate-50/50"
@@ -847,13 +1277,15 @@ export default function WorkspacePage() {
               <ChevronLeft className="w-4 h-4" />
             </Button>
             
-            <div className="text-center">
-              <p className="text-[11px] font-medium text-blue-500 uppercase tracking-wider">
-                Section {currentStepIndex + 1} of {TOTAL_STEPS}
-              </p>
+            <div className="text-center max-w-[620px] px-4">
               <h2 className={`text-lg font-semibold ${theme === "dark" ? "text-white" : "text-slate-800"}`}>
                 {currentStep?.title}
               </h2>
+              {currentStep?.sectionIntro && (
+                <p className="mt-0.5 text-xs text-stone-500 max-w-md">
+                  {currentStep.sectionIntro}
+                </p>
+              )}
             </div>
 
             <Button
@@ -883,13 +1315,32 @@ export default function WorkspacePage() {
                 className="workspace-card overflow-hidden"
               >
                 {/* Sub-step Progress */}
-                <div className={`px-4 py-3 border-b flex items-center justify-between ${theme === "dark" ? "border-zinc-800" : "border-slate-200"}`}>
-                  <span className={`text-sm font-medium ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`}>
-                    Question {currentSubStepIndex + 1} of {totalSubSteps}
-                  </span>
-                  <div className="flex gap-1.5">
+                <div className={`px-4 py-3 border-b flex items-center justify-between gap-3 ${theme === "dark" ? "border-zinc-800" : "border-slate-200"}`}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`text-sm font-medium ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`}>
+                      Question {currentSubStepIndex + 1} of {totalSubSteps}
+                    </span>
+                    {isLocked && (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                          theme === "dark"
+                            ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/25"
+                            : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        }`}
+                        title="This section was already submitted. Answers are read-only."
+                      >
+                        <Lock className="w-3 h-3" />
+                        Submitted
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex gap-1.5 shrink-0">
                     {currentStep?.subSteps.map((sub, idx) => {
-                      const hasAnswer = Boolean(currentSubStepAnswers[sub.id]);
+                      // Once a section is locked, every dot reflects a saved
+                      // answer. Otherwise fall back to the in-progress draft.
+                      const hasAnswer = isLocked
+                        ? Boolean(completedSection?.subStepAnswers?.[sub.id])
+                        : Boolean(currentSubStepAnswers[sub.id]);
                       const isCurrent = idx === currentSubStepIndex;
                       return (
                         <button
@@ -923,9 +1374,19 @@ export default function WorkspacePage() {
                       {currentSubStep.options.map((option) => (
                           <button
                             key={option}
-                            onClick={() => setCurrentAnswer(option)}
-                            disabled={isAnalyzing}
+                            onClick={() => {
+                              if (isLocked) return;
+                              setCurrentAnswer(option);
+                            }}
+                            disabled={isAnalyzing || isLocked}
+                            aria-disabled={isLocked}
                             className={`w-full p-3 rounded-md text-sm text-left transition-all ${
+                              isLocked && currentAnswer !== option
+                                ? "opacity-50 cursor-not-allowed"
+                                : ""
+                            } ${
+                              isLocked ? "cursor-not-allowed" : ""
+                            } ${
                               currentAnswer === option
                                 ? "bg-blue-600/20 border-blue-500 text-blue-100 border"
                                 : theme === "dark"
@@ -954,9 +1415,16 @@ export default function WorkspacePage() {
                       value={currentAnswer}
                       onChange={(e) => setCurrentAnswer(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      disabled={isAnalyzing}
-                      placeholder={currentSubStep?.placeholder || "Enter your response..."}
+                      disabled={isAnalyzing || isLocked}
+                      readOnly={isLocked}
+                      placeholder={
+                        isLocked
+                          ? "(no answer recorded)"
+                          : currentSubStep?.placeholder || "Enter your response..."
+                      }
                       className={`w-full min-h-[100px] p-3 rounded-md resize-none text-sm focus:outline-none transition-colors ${
+                        isLocked ? "cursor-not-allowed opacity-90" : ""
+                      } ${
                         theme === "dark"
                           ? "bg-zinc-900/50 border border-zinc-700 text-zinc-200 placeholder:text-zinc-500 focus:border-zinc-500"
                           : "bg-white border border-slate-300 text-slate-800 placeholder:text-slate-400 focus:border-blue-500"
@@ -978,33 +1446,54 @@ export default function WorkspacePage() {
                         <ArrowLeft className="w-3.5 h-3.5" />
                         Back
                       </button>
-                        <span className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
-                          Enter to continue
-                        </span>
+                      <span className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
+                        {isLocked ? "Reviewing saved answers" : "Enter to continue"}
+                      </span>
                     </div>
 
-                    <button
-                      onClick={handleNext}
-                      disabled={!currentAnswer.trim() || isAnalyzing}
-                      className="btn-primary text-sm h-9 px-4 flex items-center gap-2"
-                    >
-                      {isAnalyzing ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          Analyzing...
-                        </>
-                      ) : isLastSubStep ? (
-                        <>
-                          <Send className="w-4 h-4" />
-                          Submit for Analysis
-                        </>
-                      ) : (
-                        <>
+                    {/* Primary action.
+                        - Live section: "Next" / "Submit for Analysis" as before.
+                        - Locked section: at the LAST sub-step we hide the
+                          button entirely (re-submit is not allowed; the
+                          "Continue to Next Section" CTA below the AI
+                          response covers forward motion). At earlier
+                          sub-steps we keep "Next" but make it
+                          navigation-only and always enabled, so the user
+                          can step through and review what they wrote. */}
+                    {isLocked ? (
+                      isLastSubStep ? null : (
+                        <button
+                          onClick={handleNext}
+                          className="btn-secondary text-sm h-9 px-4 flex items-center gap-2"
+                        >
                           Next
                           <ChevronRight className="w-4 h-4" />
-                        </>
-                      )}
-                    </button>
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        onClick={handleNext}
+                        disabled={!currentAnswer.trim() || isAnalyzing}
+                        className="btn-primary text-sm h-9 px-4 flex items-center gap-2"
+                      >
+                        {isAnalyzing ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Analyzing...
+                          </>
+                        ) : isLastSubStep ? (
+                          <>
+                            <Send className="w-4 h-4" />
+                            Submit for Analysis
+                          </>
+                        ) : (
+                          <>
+                            Next
+                            <ChevronRight className="w-4 h-4" />
+                          </>
+                        )}
+                      </button>
+                    )}
                   </div>
                 </div>
               </motion.div>
@@ -1102,16 +1591,44 @@ export default function WorkspacePage() {
                     )}
 
                     {currentStepIndex === TOTAL_STEPS - 1 && allCompleted && (
-                      <motion.button
+                      <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={{ delay: 0.2 }}
-                        onClick={() => router.push("/export")}
-                        className="w-full py-4 rounded-lg bg-green-600 hover:bg-green-500 text-white font-medium text-base flex items-center justify-center gap-2 transition-colors"
+                        className="flex flex-col gap-3"
                       >
-                        Export Your Appraisal
-                        <Download className="w-5 h-5" />
-                      </motion.button>
+                        {/* Save to Dashboard */}
+                        <button
+                          onClick={handleSaveAppraisal}
+                          disabled={isSaving || saveStatus === "saved"}
+                          className={`w-full py-4 rounded-lg font-medium text-base flex items-center justify-center gap-2 transition-colors ${
+                            saveStatus === "saved"
+                              ? "bg-emerald-700 text-white cursor-default"
+                              : saveStatus === "error"
+                              ? "bg-red-600 hover:bg-red-500 text-white"
+                              : "bg-slate-700 hover:bg-slate-600 text-white"
+                          }`}
+                        >
+                          {isSaving ? (
+                            <><Loader2 className="w-5 h-5 animate-spin" />Saving…</>
+                          ) : saveStatus === "saved" ? (
+                            <><Check className="w-5 h-5" />Saved to Dashboard</>
+                          ) : saveStatus === "error" ? (
+                            <><CloudUpload className="w-5 h-5" />Retry Save</>
+                          ) : (
+                            <><CloudUpload className="w-5 h-5" />Save to Dashboard</>
+                          )}
+                        </button>
+
+                        {/* Export */}
+                        <button
+                          onClick={() => router.push("/export")}
+                          className="w-full py-4 rounded-lg bg-green-600 hover:bg-green-500 text-white font-medium text-base flex items-center justify-center gap-2 transition-colors"
+                        >
+                          Export Your Appraisal
+                          <Download className="w-5 h-5" />
+                        </button>
+                      </motion.div>
                     )}
                   </motion.div>
                 )}

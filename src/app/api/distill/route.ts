@@ -1,15 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import OpenAI from "openai";
+import { createHash } from "crypto";
 import type { DistillRequest, DistillResponse, EvidenceMap } from "@/lib/types";
+import { EVIDENCE_MAP_JSON_SCHEMA } from "@/lib/evidenceMapJsonSchema";
+import { requireApiUser } from "@/lib/apiAuth";
 
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY,
 });
 
 const DISTILL_MODEL = process.env.DISTILL_MODEL || "gpt-4o-mini";
+const MAX_DISTILL_INPUT_CHARS = 90_000;
+const DISTILL_MAX_TOKENS = 1800;
+const DISTILL_CACHE_TTL_MS = 30 * 60 * 1000;
+const distillCache = new Map<string, { expiresAt: number; evidenceMap: EvidenceMap }>();
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireApiUser();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     if (
       !process.env.OPENAI_API_KEY ||
       process.env.OPENAI_API_KEY === "your-api-key-here"
@@ -33,39 +45,66 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // We keep the distillation prompt high-recall and grounded with quotes.
-    // Output must be STRICT JSON (no markdown).
+    const cacheKey = createHash("sha256")
+      .update(DISTILL_MODEL)
+      .update("|")
+      .update(articleTitle ?? "")
+      .update("|")
+      .update(articleText)
+      .digest("hex");
+
+    const cached = distillCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return NextResponse.json({ evidenceMap: cached.evidenceMap } satisfies DistillResponse);
+    }
+
+    // Keep preparation latency bounded for very long manuscripts.
+    const articleTextForModel =
+      articleText.length > MAX_DISTILL_INPUT_CHARS
+        ? articleText.slice(0, MAX_DISTILL_INPUT_CHARS)
+        : articleText;
+    const wasTruncated = articleTextForModel.length < articleText.length;
+
+    // Strict structured output guarantees the model returns the exact EvidenceMap shape.
     const completion = await openai.chat.completions.create({
       model: DISTILL_MODEL,
       temperature: 0.2,
-      max_tokens: 2500,
+      max_tokens: DISTILL_MAX_TOKENS,
       messages: [
         {
           role: "system",
           content: `You extract structured evidence from medical research articles.
 
 GOAL:
-Create a HIGH-RECALL, AUDITABLE "evidence map" JSON from the provided extracted article text.
+Create a HIGH-RECALL, AUDITABLE evidence map from the provided extracted article text.
 
 CRITICAL RULES:
-- Output MUST be valid JSON only. No markdown, no commentary.
-- Do NOT guess. If a detail is not clearly present, use null or omit the field.
+- You MUST populate every field in the schema. Use null for any field that is not clearly present in the article—do NOT guess or invent data.
+- For meta.title, use ONLY the manuscript's main title line(s) as printed (the headline). Do not prepend or append journal names, licensing or Creative Commons text, URLs, DOI lines, or author lists.
 - Include supporting_quotes for key claims (short verbatim snippets, <=200 chars each).
 - Prefer concrete numbers (N, effect size, CI, p-value) when present.
 - Keep lists concise but complete (high recall > elegance).
-
-OUTPUT SHAPE:
-Return a single JSON object with these top-level keys when possible:
-extracted_at, model, meta, pico, design, methods, statistics, power_precision, results, bias_and_limitations, external_validity
+- Distillation model: ${DISTILL_MODEL}
 
 Use this article title hint if provided, but do not invent details: ${articleTitle ?? "null"}`,
         },
         {
           role: "user",
-          content: `ARTICLE TEXT (may include noise; do your best):\n\n${articleText}`,
+          content: `ARTICLE TEXT (may include noise; do your best):\n\n${articleTextForModel}${
+            wasTruncated
+              ? `\n\n[NOTE: Input was truncated to ${MAX_DISTILL_INPUT_CHARS.toLocaleString()} characters for performance.]`
+              : ""
+          }`,
         },
       ],
-      response_format: { type: "json_object" },
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "evidence_map",
+          strict: true,
+          schema: EVIDENCE_MAP_JSON_SCHEMA,
+        },
+      },
     });
 
     const raw = completion.choices[0]?.message?.content ?? "";
@@ -85,6 +124,11 @@ Use this article title hint if provided, but do not invent details: ${articleTit
       extracted_at: parsed.extracted_at || new Date().toISOString(),
       model: parsed.model || DISTILL_MODEL,
     };
+
+    distillCache.set(cacheKey, {
+      expiresAt: Date.now() + DISTILL_CACHE_TTL_MS,
+      evidenceMap,
+    });
 
     const response: DistillResponse = { evidenceMap };
     return NextResponse.json(response);

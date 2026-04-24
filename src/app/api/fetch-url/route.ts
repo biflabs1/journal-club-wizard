@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireApiUser } from "@/lib/apiAuth";
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireApiUser();
+    if (!auth.ok) {
+      return auth.response;
+    }
+
     const { url } = await request.json();
 
     if (!url) {
