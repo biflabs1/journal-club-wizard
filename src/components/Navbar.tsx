@@ -19,10 +19,18 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { createClient } from "@/lib/supabase/client";
-import { getHomeRouteForRole } from "@/lib/auth";
 import { useAuthModal } from "@/lib/useAuthModal";
-import type { UserRole } from "@/lib/types";
+import { startNewAppraisal } from "@/lib/startNewAppraisal";
+import { useJournalStore } from "@/lib/store";
 
 interface NavUser {
   id: string;
@@ -75,10 +83,12 @@ export function Navbar() {
   const pathname = usePathname();
   const supabase = createClient();
   const { openModal } = useAuthModal();
+  const hasActiveAppraisal = useJournalStore((state) => Boolean(state.articleText));
 
   const [user, setUser] = useState<NavUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [showNewAppraisalWarning, setShowNewAppraisalWarning] = useState(false);
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
   const [mounted, setMounted] = useState(false);
 
@@ -256,14 +266,21 @@ export function Navbar() {
     router.push(href);
   }
 
-  // Narrow the raw DB role string into a UserRole for routing helpers.
-  // Legacy "pd" is still accepted for rows that haven't been migrated to
-  // "admin" yet. Anything else (including null or "individual") becomes
-  // "resident" purely for link targets — the *label* still uses the
-  // raw value via roleLabel(), so display is unaffected.
-  const effectiveRole: UserRole =
-    user?.role === "admin" || user?.role === "pd" ? "admin" : "resident";
-  const homeHref   = user ? getHomeRouteForRole(effectiveRole) : "/";
+  function handleStartNewAppraisalClick() {
+    setOpen(false);
+    if (!hasActiveAppraisal) {
+      startNewAppraisal(router);
+      return;
+    }
+    setShowNewAppraisalWarning(true);
+  }
+
+  function handleConfirmStartNewAppraisal() {
+    setShowNewAppraisalWarning(false);
+    startNewAppraisal(router);
+  }
+
+  const homeHref   = user ? "/appraisals" : "/";
   const isElevated = user?.role === "admin" || user?.role === "pd";
 
   // The top-nav primary button. Spec:
@@ -272,7 +289,8 @@ export function Navbar() {
   // We derive the href from the helpers above so there's only one source
   // of truth for role → route, but we pin the exact target strings here
   // defensively so a future helper change can't silently break this link.
-  const dashboardHref = isElevated ? "/dashboard/pd" : "/workspace";
+  const dashboardHref = isElevated ? "/dashboard/pd" : "/appraisals";
+  const workspaceLabel = hasActiveAppraisal ? "Resume Appraisal" : "Workspace";
 
   const dropdown = user && mounted && open ? createPortal(
     <div
@@ -311,7 +329,7 @@ export function Navbar() {
             past appraisals too, separate from the Program Dashboard
             which only aggregates their linked learners. */}
         <button
-          onClick={() => navigate("/dashboard/learner")}
+          onClick={() => navigate("/appraisals")}
           className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-sm text-[#2D2A26] dark:text-zinc-50 hover:bg-[#F3EFE8] dark:hover:bg-zinc-800 transition-colors"
         >
           <FolderOpen className="size-4 shrink-0 text-[#78716C] dark:text-zinc-400" />
@@ -368,7 +386,7 @@ export function Navbar() {
           {/* Brand */}
           <Link
             href={homeHref}
-            className="flex items-center gap-2 font-semibold hover:opacity-80 transition-opacity"
+            className="cursor-pointer flex items-center gap-2 font-semibold px-2.5 py-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all duration-200"
           >
             <BookOpen className="size-5 text-primary" />
             <span className="hidden sm:inline">Journal Club Wizard</span>
@@ -381,33 +399,43 @@ export function Navbar() {
               <Loader2 className="size-4 animate-spin text-muted-foreground" />
             ) : user ? (
               <>
-                {/* Admins/PDs need to be able to run an appraisal themselves
-                    (demoing, scoping a paper for journal club, etc). Show a
-                    secondary "New Appraisal" link to the LEFT of their
-                    primary Dashboard button. Learners don't get this — for
-                    them the primary button IS the workspace, so a second
-                    link would be redundant. */}
-                {isElevated && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    asChild
-                    className="gap-1.5"
-                  >
-                    <Link href="/workspace">
-                      <FlaskConical className="size-3.5" />
-                      <span className="hidden sm:inline">Workspace</span>
-                    </Link>
-                  </Button>
-                )}
+                {/* Workspace resume: pure link, no reset side-effects. */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  asChild
+                  className="gap-1.5 cursor-pointer rounded-md px-3 py-2 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all duration-200"
+                >
+                  <Link href="/workspace">
+                    <FlaskConical className="size-3.5" />
+                    <span className="hidden sm:inline">{workspaceLabel}</span>
+                  </Link>
+                </Button>
 
-                {/* Primary action — Dashboard (pd/admin) or Workspace (learner) */}
-                <Button variant="ghost" size="sm" asChild className="gap-1.5">
+                {/* Static kill-switch action: always starts a fresh appraisal
+                    by wiping in-memory session state before routing. */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleStartNewAppraisalClick}
+                  className="gap-1.5 cursor-pointer rounded-md px-3 py-2 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all duration-200"
+                >
+                  <FlaskConical className="size-3.5" />
+                  <span className="hidden sm:inline">Start New Appraisal</span>
+                </Button>
+
+                {/* Primary dashboard action */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  asChild
+                  className="gap-1.5 cursor-pointer rounded-md px-3 py-2 hover:bg-slate-100 dark:hover:bg-zinc-800 transition-all duration-200"
+                >
                   <Link href={dashboardHref}>
                     {isElevated ? (
                       <><LayoutDashboard className="size-3.5" /><span className="hidden sm:inline">Dashboard</span></>
                     ) : (
-                      <><FlaskConical className="size-3.5" /><span className="hidden sm:inline">Workspace</span></>
+                      <><History className="size-3.5" /><span className="hidden sm:inline">My Appraisals</span></>
                     )}
                   </Link>
                 </Button>
@@ -435,6 +463,39 @@ export function Navbar() {
       </header>
 
       {dropdown}
+
+      <Dialog open={showNewAppraisalWarning} onOpenChange={setShowNewAppraisalWarning}>
+        <DialogContent
+          showCloseButton={false}
+          overlayClassName="bg-black/50 backdrop-blur-[1px]"
+        >
+          <DialogHeader>
+            <DialogTitle>Start a New Appraisal?</DialogTitle>
+            <DialogDescription>
+              Your completed sections are auto-saved to your dashboard. Starting a new appraisal
+              will clear your active workspace so you can begin a new article.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowNewAppraisalWarning(false)}
+              className="cursor-pointer transition-all duration-200"
+            >
+              Continue Active Session
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleConfirmStartNewAppraisal}
+              className="cursor-pointer transition-all duration-200"
+            >
+              Start New Appraisal
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

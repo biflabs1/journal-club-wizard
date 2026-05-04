@@ -340,9 +340,21 @@ export const EVIDENCE_MAP_JSON_SCHEMA: Record<string, unknown> = {
 export const ANALYZE_RESPONSE_JSON_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
-    feedback: { type: "string" },
-    slide_markdown: { type: "string" },
+    coach_feedback: { type: "string" },
+    slide_markdown: { anyOf: [{ type: "string" }, { type: "null" }] },
+    status: { type: "string", enum: ["approved", "needs_work"] },
+    socratic_queue: {
+      type: "array",
+      items: { type: "string" },
+    },
+    current_focus: { anyOf: [{ type: "string" }, { type: "null" }] },
   },
-  required: ["feedback", "slide_markdown"],
+  required: [
+    "coach_feedback",
+    "slide_markdown",
+    "status",
+    "socratic_queue",
+    "current_focus",
+  ],
   additionalProperties: false,
 };

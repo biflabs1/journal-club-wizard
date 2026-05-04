@@ -84,6 +84,11 @@ CRITICAL RULES:
 - Include supporting_quotes for key claims (short verbatim snippets, <=200 chars each).
 - Prefer concrete numbers (N, effect size, CI, p-value) when present.
 - Keep lists concise but complete (high recall > elegance).
+- Prioritize deep extraction from Methods and Results (not abstract-only wording).
+- Actively hunt for patient flow and attrition details: screened/enrolled/randomized counts, analyzed counts, exclusions, and loss to follow-up.
+- Capture analysis-population clues when present (e.g., intention-to-treat, modified ITT, per-protocol, as-treated).
+- Capture missing-data handling and subgroup-analysis caveats when explicitly reported.
+- When both initial and analyzed sample sizes are present, preserve both values in relevant fields/quotes so downstream prompts can reason on analyzed N.
 - Distillation model: ${DISTILL_MODEL}
 
 Use this article title hint if provided, but do not invent details: ${articleTitle ?? "null"}`,

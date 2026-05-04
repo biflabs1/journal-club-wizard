@@ -54,6 +54,8 @@ interface Props {
   organizationId: string | null;
   organizationName: string | null;
   defaultTab: string;
+  buildVersion: string;
+  promptRulesetVersion: string;
 }
 
 export default function SettingsClient({
@@ -66,6 +68,8 @@ export default function SettingsClient({
   organizationId,
   organizationName,
   defaultTab,
+  buildVersion,
+  promptRulesetVersion,
 }: Props) {
   const router = useRouter();
   const supabase = createClient();
@@ -514,6 +518,13 @@ export default function SettingsClient({
             </Card>
           </TabsContent>
         </Tabs>
+
+        <div className="mt-8 pt-4 border-t border-border/60">
+          <p className="text-xs text-muted-foreground">
+            App Version: <span className="font-mono text-foreground">{buildVersion}</span>
+            {" "}· Prompt Ruleset: <span className="font-mono text-foreground">{promptRulesetVersion}</span>
+          </p>
+        </div>
       </div>
     </div>
   );

@@ -29,6 +29,7 @@ const PUBLIC_PREFIXES = ["/login", "/api/", "/privacy", "/terms"];
 
 // Routes that require the user to be authenticated.
 const PROTECTED_PREFIXES = [
+  "/appraisals",
   "/dashboard",
   "/workspace",
   "/export",

@@ -18,7 +18,6 @@ import {
   Check,
   PanelLeftOpen,
   PanelLeftClose,
-  ArrowLeft,
   ArrowRight,
   ChevronDown,
   Sparkles,
@@ -45,9 +44,8 @@ import { JOURNAL_CLUB_STEPS, TOTAL_STEPS } from "@/lib/journalClubSteps";
 import { enrichPicoSlide } from "@/lib/slideMarkdown";
 import { useTheme } from "@/components/ThemeProvider";
 import { createClient } from "@/lib/supabase/client";
-import { getHomeRouteForRole } from "@/lib/auth";
 import { getPresentationTitle } from "@/lib/articleTitle";
-import type { UserRole } from "@/lib/types";
+import type { AnalyzeResponse, CoachMessage, CoachReviewStatus } from "@/lib/types";
 
 const PdfViewer = dynamic(
   () => import("@/components/PdfViewer").then((m) => m.PdfViewer),
@@ -315,7 +313,6 @@ export default function WorkspacePage() {
     isDistilling,
     distillError,
     currentStepIndex,
-    currentSubStepIndex,
     currentSubStepAnswers,
     completedSections,
     isAnalyzing,
@@ -325,7 +322,6 @@ export default function WorkspacePage() {
     setIsDistilling,
     setDistillError,
     setCurrentStepIndex,
-    setCurrentSubStepIndex,
     setSubStepAnswer,
     clearCurrentSubStepAnswers,
     addCompletedSection,
@@ -333,9 +329,14 @@ export default function WorkspacePage() {
     setIsAnalyzing,
   } = useJournalStore();
 
-  const [currentAnswer, setCurrentAnswer] = useState("");
+  const [sectionAnswers, setSectionAnswers] = useState<Record<string, string>>({});
   const [currentAiResponse, setCurrentAiResponse] = useState<string | null>(null);
   const [slideDraft, setSlideDraft] = useState<string | null>(null);
+  const [coachReplyInput, setCoachReplyInput] = useState("");
+  const [isSendingCoachReply, setIsSendingCoachReply] = useState(false);
+  const [sectionConversations, setSectionConversations] = useState<
+    Partial<Record<string, CoachMessage[]>>
+  >({});
   const [copied, setCopied] = useState(false);
   const [isPdfVisible, setIsPdfVisible] = useState(false);
   const [isSectionsOpen, setIsSectionsOpen] = useState(false);
@@ -343,7 +344,7 @@ export default function WorkspacePage() {
   const [elapsedTime, setElapsedTime] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle");
-  const [homeRoute, setHomeRoute] = useState("/dashboard/learner");
+  const homeRoute = "/dashboard/learner";
   
   // Welcome screen state
   const [presenterName, setPresenterName] = useState(presenterInfo?.name || "");
@@ -351,14 +352,11 @@ export default function WorkspacePage() {
   const [articleTitleInput, setArticleTitleInput] = useState("");
   const [useExtractedTitle, setUseExtractedTitle] = useState(true);
   
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fieldRefs = useRef<Record<string, HTMLElement | null>>({});
+  const socraticChatRef = useRef<HTMLDivElement | null>(null);
   const { theme } = useTheme();
 
   const currentStep = JOURNAL_CLUB_STEPS[currentStepIndex];
-  const currentSubStep = currentStep?.subSteps[currentSubStepIndex];
-  const totalSubSteps = currentStep?.subSteps.length || 0;
-  const isLastSubStep = currentSubStepIndex === totalSubSteps - 1;
-  const isFirstSubStep = currentSubStepIndex === 0;
 
   const completedSection = completedSections.find(
     (s) => s.stepId === currentStep?.id
@@ -374,6 +372,20 @@ export default function WorkspacePage() {
   // The lock is purely UI — the data is unchanged. To "unlock" we'd need
   // an explicit Reset action, which is out of scope here.
   const isLocked = Boolean(completedSection);
+  const currentStepId = currentStep?.id;
+  const activeConversation: CoachMessage[] = currentStepId
+    ? completedSection?.coachConversation ??
+      sectionConversations[currentStepId] ??
+      []
+    : [];
+  const currentSocraticQueue = completedSection?.socraticQueue ?? [];
+  const currentCoachStatus: CoachReviewStatus | null = completedSection
+    ? currentSocraticQueue.length > 0
+      ? "needs_work"
+      : "approved"
+    : null;
+  const isSocraticLoopActive = currentSocraticQueue.length > 0;
+  const isSectionApproved = Boolean(completedSection) && !isSocraticLoopActive;
 
   const extractedTitle = useMemo(() => {
     if (!articleText) return "Article";
@@ -394,37 +406,6 @@ export default function WorkspacePage() {
     
     return () => clearInterval(interval);
   }, [startTime]);
-
-  // Resolve role-aware home route for Exit/Back actions.
-  useEffect(() => {
-    let mounted = true;
-
-    async function resolveHomeRoute() {
-      try {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        if (!session) return;
-
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("role")
-          .eq("user_id", session.user.id)
-          .single();
-
-        if (!mounted) return;
-        const role = (profile?.role as UserRole) ?? "resident";
-        setHomeRoute(getHomeRouteForRole(role));
-      } catch {
-        // Keep default learner route on transient auth/network failures.
-      }
-    }
-
-    resolveHomeRoute();
-    return () => {
-      mounted = false;
-    };
-  }, [supabase]);
 
   // Keep the title field in sync with extractedTitle when the user hasn't manually
   // overridden it. This also fires when the evidenceMap arrives and upgrades the
@@ -499,34 +480,54 @@ export default function WorkspacePage() {
       setCurrentAiResponse(null);
       setSlideDraft(null);
     }
-    setCurrentAnswer("");
+    setCoachReplyInput("");
   }, [currentStepIndex, completedSection]);
 
-  // Load answer for current substep and auto-focus.
-  //
-  // Two sources of truth, in priority order:
-  //   1. completedSection.subStepAnswers — set when the user submitted this
-  //      section. Survives navigating away and back, and is what we want
-  //      to display in locked/review mode.
-  //   2. currentSubStepAnswers — the transient in-progress draft, only
-  //      meaningful for sections the user hasn't submitted yet.
-  // We never auto-focus when the section is locked: focusing a disabled
-  // textarea is meaningless and gives a misleading "you can type here" cue.
+  // Load answers for the entire section in one pass (flattened UI).
   useEffect(() => {
-    if (!currentSubStep) {
-      setCurrentAnswer("");
+    if (!currentStep) {
+      setSectionAnswers({});
       return;
     }
-    const savedAnswer = completedSection?.subStepAnswers?.[currentSubStep.id];
-    const draftAnswer = currentSubStepAnswers[currentSubStep.id];
-    setCurrentAnswer(savedAnswer ?? draftAnswer ?? "");
-
-    if (!isLocked) {
-      setTimeout(() => {
-        textareaRef.current?.focus();
-      }, 100);
+    const merged: Record<string, string> = {};
+    for (const sub of currentStep.subSteps) {
+      merged[sub.id] =
+        completedSection?.subStepAnswers?.[sub.id] ??
+        currentSubStepAnswers[sub.id] ??
+        "";
     }
-  }, [currentSubStepIndex, currentSubStep, currentSubStepAnswers, completedSection, isLocked]);
+    setSectionAnswers(merged);
+  }, [currentStep, completedSection, currentSubStepAnswers]);
+
+  // When focus changes, keep keyboard focus on the active field without
+  // forcing a full scroll jump back up the page.
+  useEffect(() => {
+    if (!isSocraticLoopActive) return;
+    const focusId = completedSection?.currentFocus;
+    if (!focusId) return;
+    const node = fieldRefs.current[focusId];
+    if (!node) return;
+    if (node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement) {
+      node.focus({ preventScroll: true });
+    } else {
+      node.focus();
+    }
+  }, [isSocraticLoopActive, completedSection?.currentFocus, currentStepIndex]);
+
+  // Keep the active Socratic conversation visible while replies are sent
+  // or when focus advances, to avoid jumpy context loss.
+  useEffect(() => {
+    if (!socraticChatRef.current) return;
+    if (!completedSection) return;
+    socraticChatRef.current.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+  }, [
+    completedSection?.currentFocus,
+    activeConversation.length,
+    isSendingCoachReply,
+  ]);
 
   const handleWelcomeSubmit = () => {
     const finalTitle = useExtractedTitle ? extractedTitle : articleTitleInput;
@@ -538,29 +539,6 @@ export default function WorkspacePage() {
     completeWelcome();
   };
 
-  const handleNext = async () => {
-    if (!currentSubStep) return;
-
-    // Locked section → "Next" is a navigation-only button; never write
-    // back into the store and never trigger a re-submit.
-    if (isLocked) {
-      if (!isLastSubStep) {
-        setCurrentSubStepIndex(currentSubStepIndex + 1);
-      }
-      return;
-    }
-
-    if (!currentAnswer.trim()) return;
-    setSubStepAnswer(currentSubStep.id, currentAnswer.trim());
-
-    if (isLastSubStep) {
-      await handleSubmitToAI();
-    } else {
-      setCurrentSubStepIndex(currentSubStepIndex + 1);
-      setCurrentAnswer("");
-    }
-  };
-
   const handleSubmitToAI = async () => {
     if (!currentStep) return;
 
@@ -568,54 +546,75 @@ export default function WorkspacePage() {
     setCurrentAiResponse(null);
     setSlideDraft(null);
 
-    const allAnswers = {
-      ...currentSubStepAnswers,
-      [currentSubStep!.id]: currentAnswer.trim(),
-    };
+    const allAnswers = currentStep.subSteps.reduce<Record<string, string>>(
+      (acc, sub) => {
+        acc[sub.id] = (sectionAnswers[sub.id] ?? "").trim();
+        return acc;
+      },
+      {}
+    );
 
     const combinedAttempt = currentStep.subSteps
       .map((sub) => `**${sub.question}**\n${allAnswers[sub.id] || "[Not answered]"}`)
       .join("\n\n");
 
     try {
+      const attempts_on_current_focus = 0;
+      console.log("Sending attempts:", attempts_on_current_focus);
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           currentStepId: currentStep.id,
           userAttempt: combinedAttempt,
+          conversationHistory: [],
+          socratic_queue: [],
+          current_focus: null,
+          attempts_on_current_focus,
           evidenceMap,
           // Back-compat fallback (should be unused once distillation succeeds)
           articleText: evidenceMap ? undefined : articleText,
         }),
       });
-
-      const contentType = response.headers.get("content-type");
-      if (!contentType || !contentType.includes("application/json")) {
-        throw new Error("Server error: Please ensure your OpenAI API key is configured in .env.local");
-      }
-
-      const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.error || "Analysis failed");
+        throw new Error("API Error");
       }
+      const data = (await response.json()) as AnalyzeResponse;
+      console.log("Structured AI Response:", data);
 
       // Synthesize a PICO fallback for "The Question" before persisting
       // so the slide is correct in-session AND on later reloads. If the
       // model already provided a good question this is a no-op.
-      const enrichedSlide = enrichPicoSlide(data.slide_markdown);
+      const enrichedSlide = data.slide_markdown
+        ? enrichPicoSlide(data.slide_markdown)
+        : "";
+      const coachMessage: CoachMessage = {
+        role: "coach",
+        content: data.coach_feedback,
+        createdAt: new Date().toISOString(),
+      };
 
-      setCurrentAiResponse(data.feedback);
-      setSlideDraft(enrichedSlide);
+      setCurrentAiResponse(data.coach_feedback);
+      setSlideDraft(enrichedSlide || null);
+      if (currentStep.id) {
+        setSectionConversations((prev) => ({
+          ...prev,
+          [currentStep.id]: [coachMessage],
+        }));
+      }
 
       const sectionData = {
         stepId: currentStep.id,
         userAttempt: combinedAttempt,
         subStepAnswers: allAnswers,
-        aiResponse: data.feedback,
+        aiResponse: data.coach_feedback,
         finalSummaryBlock: enrichedSlide,
         completedAt: new Date(),
+        coachStatus: (data.status as CoachReviewStatus) ?? "approved",
+        coachConversation: [coachMessage],
+        socraticQueue: data.socratic_queue,
+        currentFocus: data.current_focus,
+        attemptsOnCurrentFocus: data.attempts_on_current_focus ?? 0,
       };
 
       if (completedSection) {
@@ -623,6 +622,15 @@ export default function WorkspacePage() {
       } else {
         addCompletedSection(sectionData);
       }
+
+      const nextSections = completedSection
+        ? completedSections.map((s) =>
+            s.stepId === sectionData.stepId ? sectionData : s
+          )
+        : [...completedSections, sectionData];
+
+      // Auto-save at the end of each analyzed section.
+      await persistSections(nextSections);
     } catch (error) {
       console.error("Analysis error:", error);
       setCurrentAiResponse(
@@ -635,25 +643,105 @@ export default function WorkspacePage() {
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      handleNext();
-    }
-  };
+  const handleSendCoachReply = async () => {
+    if (!currentStep || !completedSection) return;
+    const message = coachReplyInput.trim();
+    if (!message) return;
 
-  const handleBack = () => {
-    if (currentSubStepIndex > 0) {
-      // Don't overwrite the locked record with whatever happens to be
-      // sitting in the textarea (which, in locked mode, is just the saved
-      // answer rendered read-only — but defensively skip the write anyway).
-      if (!isLocked && currentAnswer.trim()) {
-        setSubStepAnswer(currentSubStep!.id, currentAnswer.trim());
+    setIsSendingCoachReply(true);
+    try {
+      const userMessage: CoachMessage = {
+        role: "user",
+        content: message,
+        createdAt: new Date().toISOString(),
+      };
+      const nextHistory: CoachMessage[] = [...activeConversation, userMessage];
+
+      const attempts_on_current_focus =
+        completedSection.currentFocus &&
+        completedSection.socraticQueue?.[0] === completedSection.currentFocus
+          ? (completedSection.attemptsOnCurrentFocus ?? 0) + 1
+          : 0;
+      console.log("Sending attempts:", attempts_on_current_focus);
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentStepId: currentStep.id,
+          userAttempt: completedSection.userAttempt,
+          conversationHistory: nextHistory,
+          socratic_queue: completedSection.socraticQueue ?? [],
+          current_focus: completedSection.currentFocus ?? null,
+          attempts_on_current_focus,
+          evidenceMap,
+          articleText: evidenceMap ? undefined : articleText,
+        }),
+      });
+      if (!response.ok) {
+        throw new Error("API Error");
       }
-      setCurrentSubStepIndex(currentSubStepIndex - 1);
-    } else if (currentStepIndex > 0) {
-      clearCurrentSubStepAnswers();
-      setCurrentStepIndex(currentStepIndex - 1);
+      const data = (await response.json()) as AnalyzeResponse;
+      console.log("Structured AI Response:", data);
+
+      const coachMessage: CoachMessage = {
+        role: "coach",
+        content: data.coach_feedback,
+        createdAt: new Date().toISOString(),
+      };
+      const updatedHistory = [...nextHistory, coachMessage];
+      const enrichedSlide = data.slide_markdown
+        ? enrichPicoSlide(data.slide_markdown)
+        : "";
+
+      setCurrentAiResponse(data.coach_feedback);
+      setSlideDraft(enrichedSlide || null);
+      setCoachReplyInput("");
+      if (currentStep.id) {
+        setSectionConversations((prev) => ({
+          ...prev,
+          [currentStep.id]: updatedHistory,
+        }));
+      }
+
+      updateCompletedSection({
+        ...completedSection,
+        aiResponse: data.coach_feedback,
+        finalSummaryBlock: enrichedSlide,
+        completedAt: new Date(),
+        coachStatus: (data.status as CoachReviewStatus) ?? "approved",
+        coachConversation: updatedHistory,
+        socraticQueue: data.socratic_queue,
+        currentFocus: data.current_focus,
+        attemptsOnCurrentFocus: data.attempts_on_current_focus ?? 0,
+      });
+
+      const nextSections = completedSections.map((s) =>
+        s.stepId === completedSection.stepId
+          ? {
+              ...completedSection,
+              aiResponse: data.coach_feedback,
+              finalSummaryBlock: enrichedSlide,
+              completedAt: new Date(),
+              coachStatus: (data.status as CoachReviewStatus) ?? "approved",
+              coachConversation: updatedHistory,
+              socraticQueue: data.socratic_queue,
+              currentFocus: data.current_focus,
+              attemptsOnCurrentFocus: data.attempts_on_current_focus ?? 0,
+            }
+          : s
+      );
+
+      // Auto-save coaching-loop progress so user can safely leave and resume.
+      await persistSections(nextSections);
+    } catch (error) {
+      console.error("Coach loop error:", error);
+      setCurrentAiResponse(
+        error instanceof Error
+          ? error.message
+          : "Unable to send your reply. Please try again."
+      );
+    } finally {
+      setIsSendingCoachReply(false);
     }
   };
 
@@ -667,15 +755,6 @@ export default function WorkspacePage() {
     }
   };
 
-  const navigateToSubStep = (subStepIdx: number) => {
-    // Same guard as handleBack: never write back a draft when the section
-    // is already locked.
-    if (!isLocked && currentAnswer.trim() && currentSubStep) {
-      setSubStepAnswer(currentSubStep.id, currentAnswer.trim());
-    }
-    setCurrentSubStepIndex(subStepIdx);
-  };
-
   const handleCopy = async () => {
     if (slideDraft) {
       await navigator.clipboard.writeText(slideDraft);
@@ -686,32 +765,54 @@ export default function WorkspacePage() {
 
   const handleSaveAppraisal = async () => {
     if (completedSections.length === 0) return;
-    setIsSaving(true);
     setSaveStatus("idle");
-    try {
-      const finalTitle = presenterInfo?.articleTitle || extractedTitle || "Untitled Article";
-      const response = await fetch("/api/save-appraisal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          article_title: finalTitle,
-          article_filename: articleFileName ?? null,
-          sections: completedSections,
-        }),
-      });
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to save");
-      }
-      setSaveStatus("saved");
-    } catch {
-      setSaveStatus("error");
-    } finally {
-      setIsSaving(false);
-    }
+    await persistSections(completedSections, { showCue: true });
   };
 
   const allCompleted = completedSections.length === TOTAL_STEPS;
+
+  // Keep "Saved!" / "Error" as a brief cue, then return button to idle.
+  useEffect(() => {
+    if (saveStatus === "idle") return;
+    const t = setTimeout(() => setSaveStatus("idle"), 2000);
+    return () => clearTimeout(t);
+  }, [saveStatus]);
+
+  const persistSections = useCallback(
+    async (
+      sections: typeof completedSections,
+      opts?: { showCue?: boolean }
+    ) => {
+      if (sections.length === 0) return;
+      const showCue = opts?.showCue ?? false;
+      if (showCue) {
+        setIsSaving(true);
+      }
+
+      try {
+        const finalTitle = presenterInfo?.articleTitle || extractedTitle || "Untitled Article";
+        const response = await fetch("/api/save-appraisal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            article_title: finalTitle,
+            article_filename: articleFileName ?? null,
+            sections,
+          }),
+        });
+        if (!response.ok) {
+          const err = await response.json().catch(() => ({}));
+          throw new Error(err.error || "Failed to save");
+        }
+        if (showCue) setSaveStatus("saved");
+      } catch {
+        if (showCue) setSaveStatus("error");
+      } finally {
+        if (showCue) setIsSaving(false);
+      }
+    },
+    [articleFileName, extractedTitle, presenterInfo?.articleTitle]
+  );
 
   // ── Boutique Desk: no article loaded yet ──────────────────────────────────
   if (!articleText) {
@@ -978,6 +1079,40 @@ export default function WorkspacePage() {
           >
             <ChevronLeft className="w-4 h-4 mr-1" />
             Exit
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleSaveAppraisal}
+            disabled={isSaving || completedSections.length === 0}
+            className={`h-8 px-2 shrink-0 ${
+              theme === "dark"
+                ? "text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800"
+                : "text-slate-500 hover:text-slate-700 hover:bg-slate-100"
+            }`}
+            title="Save current progress to your dashboard"
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                Saving...
+              </>
+            ) : saveStatus === "saved" ? (
+              <>
+                <Check className="w-4 h-4 mr-1 text-emerald-500" />
+                Saved!
+              </>
+            ) : saveStatus === "error" ? (
+              <>
+                <AlertCircle className="w-4 h-4 mr-1 text-red-500" />
+                Retry Save
+              </>
+            ) : (
+              <>
+                <CloudUpload className="w-4 h-4 mr-1" />
+                Save Progress
+              </>
+            )}
           </Button>
           <div className={`h-4 w-px shrink-0 ${theme === "dark" ? "bg-zinc-800" : "bg-slate-200"}`} />
           
@@ -1307,18 +1442,35 @@ export default function WorkspacePage() {
             <div className="p-6 max-w-2xl mx-auto space-y-4">
               {/* Question Card */}
               <motion.div
-                key={`${currentStepIndex}-${currentSubStepIndex}`}
+                key={`${currentStepIndex}`}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2 }}
-                className="workspace-card overflow-hidden"
+                className={`workspace-card overflow-hidden transition-colors ${
+                  isSectionApproved
+                    ? "border-green-500 ring-1 ring-green-500/40"
+                    : ""
+                }`}
               >
-                {/* Sub-step Progress */}
-                <div className={`px-4 py-3 border-b flex items-center justify-between gap-3 ${theme === "dark" ? "border-zinc-800" : "border-slate-200"}`}>
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`text-sm font-medium ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`}>
-                      Question {currentSubStepIndex + 1} of {totalSubSteps}
-                    </span>
+                <div className={`p-4 border-b ${theme === "dark" ? "border-zinc-800" : "border-slate-200"}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <p
+                        className={`text-base font-medium leading-relaxed ${
+                          theme === "dark" ? "text-zinc-100" : "text-slate-800"
+                        }`}
+                      >
+                        Complete all fields for this section
+                      </p>
+                      {isSectionApproved && (
+                        <span
+                          className="inline-flex items-center text-green-600"
+                          title="Section approved"
+                        >
+                          <CheckCircle2 className="w-4 h-4" />
+                        </span>
+                      )}
+                    </div>
                     {isLocked && (
                       <span
                         className={`inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded ${
@@ -1333,167 +1485,121 @@ export default function WorkspacePage() {
                       </span>
                     )}
                   </div>
-                  <div className="flex gap-1.5 shrink-0">
-                    {currentStep?.subSteps.map((sub, idx) => {
-                      // Once a section is locked, every dot reflects a saved
-                      // answer. Otherwise fall back to the in-progress draft.
-                      const hasAnswer = isLocked
-                        ? Boolean(completedSection?.subStepAnswers?.[sub.id])
-                        : Boolean(currentSubStepAnswers[sub.id]);
-                      const isCurrent = idx === currentSubStepIndex;
-                      return (
-                        <button
-                          key={idx}
-                          onClick={() => navigateToSubStep(idx)}
-                          className={`w-2 h-2 rounded-full transition-all ${
-                            hasAnswer && !isCurrent
-                              ? "bg-green-500"
-                              : isCurrent
-                              ? "bg-blue-500 ring-2 ring-blue-500/30"
-                              : "bg-zinc-700 hover:bg-zinc-600"
-                          }`}
-                          title={`Question ${idx + 1}`}
-                        />
-                      );
-                    })}
-                  </div>
                 </div>
 
-                {/* Question */}
-                <div className={`p-4 border-b ${theme === "dark" ? "border-zinc-800" : "border-slate-200"}`}>
-                  <p className={`text-base font-medium leading-relaxed ${theme === "dark" ? "text-zinc-100" : "text-slate-800"}`}>
-                    {currentSubStep?.question}
-                  </p>
-                </div>
+                <div className="p-4 space-y-4">
+                  {currentStep?.subSteps.map((sub) => {
+                    const isFocusField =
+                      isSocraticLoopActive && completedSection?.currentFocus === sub.id;
+                    const value = sectionAnswers[sub.id] ?? "";
 
-                {/* Input */}
-                <div className="p-4">
-                  {currentSubStep?.options ? (
-                    <div className="space-y-2">
-                      {currentSubStep.options.map((option) => (
-                          <button
-                            key={option}
-                            onClick={() => {
-                              if (isLocked) return;
-                              setCurrentAnswer(option);
-                            }}
-                            disabled={isAnalyzing || isLocked}
-                            aria-disabled={isLocked}
-                            className={`w-full p-3 rounded-md text-sm text-left transition-all ${
-                              isLocked && currentAnswer !== option
-                                ? "opacity-50 cursor-not-allowed"
-                                : ""
-                            } ${
-                              isLocked ? "cursor-not-allowed" : ""
-                            } ${
-                              currentAnswer === option
-                                ? "bg-blue-600/20 border-blue-500 text-blue-100 border"
-                                : theme === "dark"
-                                  ? "bg-zinc-900/50 border border-zinc-700 text-zinc-300 hover:border-zinc-500 hover:bg-zinc-800/50"
-                                  : "bg-slate-50 border border-slate-300 text-slate-700 hover:border-slate-400 hover:bg-slate-100"
-                            }`}
-                          >
-                          <div className="flex items-center gap-3">
-                            <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                              currentAnswer === option
-                                ? "border-blue-500 bg-blue-500"
-                                : theme === "dark" ? "border-zinc-500" : "border-slate-400"
-                            }`}>
-                              {currentAnswer === option && (
-                                <div className="w-2 h-2 rounded-full bg-white" />
-                              )}
-                            </div>
-                            {option}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <textarea
-                      ref={textareaRef}
-                      value={currentAnswer}
-                      onChange={(e) => setCurrentAnswer(e.target.value)}
-                      onKeyDown={handleKeyDown}
-                      disabled={isAnalyzing || isLocked}
-                      readOnly={isLocked}
-                      placeholder={
-                        isLocked
-                          ? "(no answer recorded)"
-                          : currentSubStep?.placeholder || "Enter your response..."
-                      }
-                      className={`w-full min-h-[100px] p-3 rounded-md resize-none text-sm focus:outline-none transition-colors ${
-                        isLocked ? "cursor-not-allowed opacity-90" : ""
-                      } ${
-                        theme === "dark"
-                          ? "bg-zinc-900/50 border border-zinc-700 text-zinc-200 placeholder:text-zinc-500 focus:border-zinc-500"
-                          : "bg-white border border-slate-300 text-slate-800 placeholder:text-slate-400 focus:border-blue-500"
-                      }`}
-                    />
-                  )}
-                  
-                  <div className="mt-3 flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={handleBack}
-                        disabled={isFirstSubStep && currentStepIndex === 0}
-                        className={`btn-secondary text-xs h-8 px-3 flex items-center gap-1 ${
-                          isFirstSubStep && currentStepIndex === 0
-                            ? "opacity-50 cursor-not-allowed"
-                            : ""
+                    return (
+                      <div
+                        key={sub.id}
+                        className={`rounded-lg border p-3 transition-all ${
+                          isFocusField
+                            ? "border-amber-400 ring-2 ring-amber-300/40"
+                            : theme === "dark"
+                              ? "border-zinc-800"
+                              : "border-slate-200"
                         }`}
                       >
-                        <ArrowLeft className="w-3.5 h-3.5" />
-                        Back
-                      </button>
-                      <span className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
-                        {isLocked ? "Reviewing saved answers" : "Enter to continue"}
-                      </span>
-                    </div>
-
-                    {/* Primary action.
-                        - Live section: "Next" / "Submit for Analysis" as before.
-                        - Locked section: at the LAST sub-step we hide the
-                          button entirely (re-submit is not allowed; the
-                          "Continue to Next Section" CTA below the AI
-                          response covers forward motion). At earlier
-                          sub-steps we keep "Next" but make it
-                          navigation-only and always enabled, so the user
-                          can step through and review what they wrote. */}
-                    {isLocked ? (
-                      isLastSubStep ? null : (
-                        <button
-                          onClick={handleNext}
-                          className="btn-secondary text-sm h-9 px-4 flex items-center gap-2"
+                        <label
+                          htmlFor={`field-${sub.id}`}
+                          className={`block text-sm font-medium mb-2 ${
+                            theme === "dark" ? "text-zinc-300" : "text-slate-700"
+                          }`}
                         >
-                          Next
-                          <ChevronRight className="w-4 h-4" />
-                        </button>
-                      )
-                    ) : (
+                          {sub.question}
+                          {isFocusField && (
+                            <span className="ml-2 text-[10px] uppercase tracking-wide text-amber-600">
+                              Current focus
+                            </span>
+                          )}
+                        </label>
+
+                        {sub.options ? (
+                          <select
+                            id={`field-${sub.id}`}
+                            value={value}
+                            ref={(node) => {
+                              fieldRefs.current[sub.id] = node;
+                            }}
+                            onChange={(e) => {
+                              if (isLocked) return;
+                              const next = e.target.value;
+                              setSectionAnswers((prev) => ({ ...prev, [sub.id]: next }));
+                              setSubStepAnswer(sub.id, next);
+                            }}
+                            disabled={isAnalyzing || isLocked}
+                            className={`w-full h-10 px-3 rounded-md text-sm focus:outline-none transition-colors ${
+                              theme === "dark"
+                                ? "bg-zinc-900/50 border border-zinc-700 text-zinc-200"
+                                : "bg-white border border-slate-300 text-slate-800"
+                            }`}
+                          >
+                            <option value="">Select one…</option>
+                            {sub.options.map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <textarea
+                            id={`field-${sub.id}`}
+                            ref={(node) => {
+                              fieldRefs.current[sub.id] = node;
+                            }}
+                            value={value}
+                            onChange={(e) => {
+                              if (isLocked) return;
+                              const next = e.target.value;
+                              setSectionAnswers((prev) => ({ ...prev, [sub.id]: next }));
+                              setSubStepAnswer(sub.id, next);
+                            }}
+                            disabled={isAnalyzing || isLocked}
+                            readOnly={isLocked}
+                            placeholder={isLocked ? "(no answer recorded)" : sub.placeholder || "Enter your response..."}
+                            className={`w-full min-h-[84px] p-3 rounded-md resize-y text-sm focus:outline-none transition-colors ${
+                              isLocked ? "cursor-not-allowed opacity-90" : ""
+                            } ${
+                              theme === "dark"
+                                ? "bg-zinc-900/50 border border-zinc-700 text-zinc-200 placeholder:text-zinc-500"
+                                : "bg-white border border-slate-300 text-slate-800 placeholder:text-slate-400"
+                            }`}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {!isLocked && (
+                    <div className="pt-1 flex justify-end">
                       <button
-                        onClick={handleNext}
-                        disabled={!currentAnswer.trim() || isAnalyzing}
-                        className="btn-primary text-sm h-9 px-4 flex items-center gap-2"
+                        onClick={handleSubmitToAI}
+                        disabled={
+                          isAnalyzing ||
+                          !currentStep?.subSteps.some(
+                            (sub) => (sectionAnswers[sub.id] ?? "").trim().length > 0
+                          )
+                        }
+                        className="btn-primary text-sm h-10 px-5 flex items-center gap-2"
                       >
                         {isAnalyzing ? (
                           <>
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            Analyzing...
-                          </>
-                        ) : isLastSubStep ? (
-                          <>
-                            <Send className="w-4 h-4" />
-                            Submit for Analysis
+                            Appraising...
                           </>
                         ) : (
                           <>
-                            Next
-                            <ChevronRight className="w-4 h-4" />
+                            <Send className="w-4 h-4" />
+                            Appraise Section
                           </>
                         )}
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               </motion.div>
 
@@ -1575,8 +1681,110 @@ export default function WorkspacePage() {
                       </div>
                     )}
 
-                    {/* Prominent Next Section Button */}
-                    {currentStepIndex < TOTAL_STEPS - 1 && (
+                    {/* Socratic Chat Loop */}
+                    {currentAiResponse && completedSection && (
+                      <div
+                        ref={socraticChatRef}
+                        className="workspace-card overflow-hidden"
+                      >
+                        <div
+                          className={`px-4 py-3 border-b ${
+                            theme === "dark"
+                              ? "border-zinc-800 bg-zinc-900/30"
+                              : "border-slate-200 bg-slate-50"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-sm font-semibold ${
+                                theme === "dark" ? "text-zinc-200" : "text-slate-700"
+                              }`}
+                            >
+                              Socratic Chat
+                            </span>
+                            <span
+                              className={`text-xs px-2 py-0.5 rounded-full ${
+                                isSocraticLoopActive
+                                  ? "bg-amber-100 text-amber-700"
+                                  : "bg-emerald-100 text-emerald-700"
+                              }`}
+                            >
+                              {isSocraticLoopActive ? "Needs Work" : "Approved"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="p-4 space-y-3">
+                          {activeConversation.length > 1 && (
+                            <div
+                              className={`rounded-md border p-3 max-h-44 overflow-y-auto space-y-2 ${
+                                theme === "dark"
+                                  ? "border-zinc-700 bg-zinc-900/30"
+                                  : "border-slate-200 bg-slate-50/70"
+                              }`}
+                            >
+                              {activeConversation.map((msg, idx) => (
+                                <div key={`${msg.role}-${idx}`} className="text-sm">
+                                  <span className="font-semibold mr-1">
+                                    {msg.role === "user" ? "You:" : "Coach:"}
+                                  </span>
+                                  <span className={theme === "dark" ? "text-zinc-300" : "text-slate-700"}>
+                                    {msg.content}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="space-y-2">
+                            <Textarea
+                              value={coachReplyInput}
+                              onChange={(e) => setCoachReplyInput(e.target.value)}
+                              placeholder={
+                                isSocraticLoopActive
+                                  ? "Reply to the coach..."
+                                  : "Section approved. No further reply required."
+                              }
+                              disabled={!isSocraticLoopActive || isSendingCoachReply || isAnalyzing}
+                              rows={3}
+                              className="text-sm"
+                            />
+                            <div className="flex items-center justify-between gap-2">
+                              <p className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
+                                {isSocraticLoopActive
+                                  ? "Continue the Socratic loop until approval."
+                                  : "Coach approved this section. You can proceed."}
+                              </p>
+                              <Button
+                                onClick={handleSendCoachReply}
+                                disabled={
+                                  !isSocraticLoopActive ||
+                                  !coachReplyInput.trim() ||
+                                  isSendingCoachReply ||
+                                  isAnalyzing
+                                }
+                                className="gap-2"
+                                size="sm"
+                              >
+                                {isSendingCoachReply ? (
+                                  <>
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                    Sending...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Send className="w-4 h-4" />
+                                    Send Reply
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Prominent Next Section Button (locked until coach approval) */}
+                    {currentStepIndex < TOTAL_STEPS - 1 && !isSocraticLoopActive && (
                       <motion.button
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -1589,7 +1797,7 @@ export default function WorkspacePage() {
                       </motion.button>
                     )}
 
-                    {currentStepIndex === TOTAL_STEPS - 1 && allCompleted && (
+                    {currentStepIndex === TOTAL_STEPS - 1 && allCompleted && !isSocraticLoopActive && (
                       <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}

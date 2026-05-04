@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { startNewAppraisal } from "@/lib/startNewAppraisal";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -60,6 +61,10 @@ export function LearnerDashboardClient({
     router.push(`/workspace/${id}`);
   }
 
+  function handleStartNewAppraisal() {
+    startNewAppraisal(router);
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10">
@@ -73,11 +78,9 @@ export function LearnerDashboardClient({
               <span className="text-foreground font-medium">{displayName}</span>
             </p>
           </div>
-          <Button asChild className="gap-2 shrink-0">
-            <Link href="/workspace">
-              New Appraisal
-              <ArrowRight className="size-4" />
-            </Link>
+          <Button onClick={handleStartNewAppraisal} className="gap-2 shrink-0">
+            New Appraisal
+            <ArrowRight className="size-4" />
           </Button>
         </div>
 
@@ -90,8 +93,8 @@ export function LearnerDashboardClient({
                 Start your first guided appraisal from the workspace. When you
                 save to the dashboard, it will appear here.
               </p>
-              <Button asChild>
-                <Link href="/workspace">Start your first appraisal</Link>
+              <Button onClick={handleStartNewAppraisal}>
+                Start your first appraisal
               </Button>
             </CardContent>
           </Card>

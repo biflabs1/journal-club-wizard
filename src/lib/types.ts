@@ -99,6 +99,17 @@ export interface SubStepAnswers {
   [subStepId: string]: string;
 }
 
+export type CoachReviewStatus = "approved" | "needs_work";
+
+export interface CoachMessage {
+  role: "user" | "coach";
+  content: string;
+  createdAt: string;
+}
+
+export type SocraticQueueFieldId = string;
+export type StrikeCounts = Record<SocraticQueueFieldId, number>;
+
 /** A completed section with user attempt and AI response */
 export interface CompletedSection {
   stepId: JournalClubStepId;
@@ -107,6 +118,14 @@ export interface CompletedSection {
   aiResponse: string;
   finalSummaryBlock: string;
   completedAt: Date;
+  coachStatus?: CoachReviewStatus;
+  coachConversation?: CoachMessage[];
+  approvedFields?: SocraticQueueFieldId[];
+  needsWorkFields?: SocraticQueueFieldId[];
+  socraticQueue?: SocraticQueueFieldId[];
+  currentFocus?: SocraticQueueFieldId | null;
+  attemptsOnCurrentFocus?: number;
+  strikeCounts?: StrikeCounts;
   /** Set when the session is persisted to the database */
   organization_id?: string | null;
 }
@@ -244,14 +263,22 @@ export interface DistillResponse {
 export interface AnalyzeRequest {
   currentStepId: JournalClubStepId;
   userAttempt: string;
+  conversationHistory?: CoachMessage[];
+  socratic_queue?: SocraticQueueFieldId[];
+  current_focus?: SocraticQueueFieldId | null;
+  attempts_on_current_focus?: number;
   /** Back-compat fallback; preferred path is evidenceMap */
   articleText?: string;
   evidenceMap?: EvidenceMap;
 }
 
 export interface AnalyzeResponse {
-  feedback: string;
-  slide_markdown: string;
+  coach_feedback: string;
+  slide_markdown: string | null;
+  status: CoachReviewStatus;
+  socratic_queue: SocraticQueueFieldId[];
+  current_focus: SocraticQueueFieldId | null;
+  attempts_on_current_focus: number;
 }
 
 /** Main application state interface */

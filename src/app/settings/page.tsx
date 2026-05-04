@@ -65,6 +65,16 @@ export default async function SettingsPage({
     organizationName = org?.name ?? null;
   }
 
+  // Visible deployment marker so users can confirm they are on the latest
+  // deployed build from Settings without opening dev tools.
+  const rawBuildVersion =
+    process.env.NEXT_PUBLIC_APP_VERSION ||
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+    process.env.VERCEL_GIT_COMMIT_REF ||
+    null;
+  const buildVersion = rawBuildVersion ? rawBuildVersion.slice(0, 12) : "local-dev";
+  const promptRulesetVersion = "phd-methodology-v1";
+
   return (
     <SettingsClient
       email={session.user.email ?? ""}
@@ -76,6 +86,8 @@ export default async function SettingsPage({
       organizationId={organizationId}
       organizationName={organizationName}
       defaultTab={defaultTab}
+      buildVersion={buildVersion}
+      promptRulesetVersion={promptRulesetVersion}
     />
   );
 }

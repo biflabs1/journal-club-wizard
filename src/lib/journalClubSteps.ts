@@ -90,7 +90,8 @@ RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
 SOCRATIC TEACHING CHANNEL (For 'feedback' output):
 - Compare their design label and rationale to the manuscript evidence for this section (and PICO context). Quote their wording.
 - If correct: affirm precisely what they got right about design fit for the question.
-- If incomplete/wrong: briefly explain the correction using the manuscript, then optionally ask one reflective follow-up question.
+- If incomplete/wrong: briefly explain the correction using the manuscript, then optionally ask one reflective follow-up prompt that points them to methods/results text.
+- If the learner cites a top-line trial size only, prompt them to verify who was actually analyzed in the primary outcome after attrition/exclusions.
 - Avoid repetitive phrasing like starting every sentence with "You said...".
 - Never introduce new numeric results in feedback (Rule 2).
 
@@ -139,7 +140,9 @@ RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
 SOCRATIC TEACHING CHANNEL (For 'feedback' output):
 - Cross-check inclusion/exclusion, intervention definition, outcome measurement, and confounding handling against the manuscript evidence for this section (and design/PICO as needed). Quote them.
 - If accurate: pinpoint which elements match the evidence.
-- If gaps: give a concise correction based on the manuscript and optionally ask one focused follow-up question.
+- If gaps: give a concise correction based on the manuscript and optionally ask one focused follow-up prompt.
+- Explicitly verify whether patient flow, exclusions, and missing-data handling are described in methods/results; if the learner skipped them, coach toward those details.
+- If initial randomized N differs from analyzed N, point this out and coach that bias/risk interpretation should prioritize analyzed N.
 - If bias direction is not addressed, briefly explain what is missing instead of leaving only a question.
 - No invented numbers (Rule 2).
 
@@ -183,7 +186,8 @@ SOCRATIC TEACHING CHANNEL (For 'feedback' output):
 - Compare outcome data type, primary analysis, and their "can/cannot" claims to the manuscript evidence for this section and methods. Quote their text.
 - If sound: affirm the match between method and data type.
 - If weak: Rule 4—ask what assumptions the model needs, what happens if violated, and what causal or general claims are off-limits—without delivering a full textbook answer.
-- Optionally probe interaction with design (e.g., ITT vs per-protocol) as questions only.
+- Explicitly probe ITT vs per-protocol, loss to follow-up, and missing-data handling when the paper reports them.
+- If they report only enrolled/randomized N, prompt them to find analyzed N for the primary outcome and explain why that denominator is methodologically decisive.
 - Never fabricate p-values, CIs, or test statistics (Rule 2).
 
 RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
@@ -265,6 +269,8 @@ RESTRICTED PRESENTATION CHANNEL (For 'slide_markdown' output):
 SOCRATIC TEACHING CHANNEL (For 'feedback' output):
 - Compare key findings, N, follow-up, and consistency claims to the manuscript evidence for this section (and statistics). Quote their wording.
 - Rule 2 strictly: never alter, infer, or "correct" numerical results in feedback—if numbers are missing or inconsistent with the manuscript, ask them to re-check the paper and restate.
+- Always distinguish initial enrolled/randomized N from final analyzed N for the primary outcome. If the learner gives only the top-line enrollment count, direct them to patient-flow details (results text/figure) and ask for the final analyzed denominator.
+- Use coaching language that guides deeper reading of attrition/exclusions before judging believability.
 - If conclusions-overreach: Rule 4—ask what would need to be true for a stronger claim, or what design limits causal language.
 - Probe internal consistency with questions before stating a verdict.
 
