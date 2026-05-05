@@ -140,6 +140,7 @@ export interface Appraisal {
   organization_id: string | null;
   article_title: string;
   article_filename: string | null;
+  manuscript_text: string | null;
   sections: CompletedSection[];
   completed_steps: number;
   created_at: string;

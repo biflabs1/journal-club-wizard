@@ -362,16 +362,7 @@ export default function WorkspacePage() {
     (s) => s.stepId === currentStep?.id
   );
 
-  // ── Section lock ─────────────────────────────────────────────────────────
-  // Once the user has submitted a section for analysis, it is locked: they
-  // can navigate the sub-steps to review what they wrote, but cannot edit
-  // the answers or re-submit. This keeps the saved record honest (no
-  // silent rewrites of the original answers + AI feedback) and removes the
-  // accidental-edit-on-back-navigation footgun the user reported.
-  //
-  // The lock is purely UI — the data is unchanged. To "unlock" we'd need
-  // an explicit Reset action, which is out of scope here.
-  const isLocked = Boolean(completedSection);
+  const isSectionSubmitted = Boolean(completedSection);
   const currentStepId = currentStep?.id;
   const activeConversation: CoachMessage[] = currentStepId
     ? completedSection?.coachConversation ??
@@ -386,15 +377,28 @@ export default function WorkspacePage() {
     : null;
   const isSocraticLoopActive = currentSocraticQueue.length > 0;
   const isSectionApproved = Boolean(completedSection) && !isSocraticLoopActive;
+  const isLocked = isSectionApproved;
+  const hasCoachResponse = Boolean(completedSection?.aiResponse || currentAiResponse);
+
+  const getFieldStatus = useCallback(
+    (fieldId: string): "neutral" | "approved" | "active" | "queued" => {
+      if (!hasCoachResponse || !completedSection) return "neutral";
+      if (completedSection.currentFocus === fieldId) return "active";
+      if (currentSocraticQueue.includes(fieldId)) return "queued";
+      return "approved";
+    },
+    [completedSection, currentSocraticQueue, hasCoachResponse]
+  );
 
   const extractedTitle = useMemo(() => {
     if (!articleText) return "Article";
     return getPresentationTitle(articleText, evidenceMap, evidenceMap?.meta?.title);
   }, [articleText, evidenceMap]);
 
+  const activeSectionCount = currentStepIndex + 1;
   const progressPercentage = useMemo(() => {
-    return Math.round((completedSections.length / TOTAL_STEPS) * 100);
-  }, [completedSections.length]);
+    return Math.round((activeSectionCount / TOTAL_STEPS) * 100);
+  }, [activeSectionCount]);
 
   // Timer effect
   useEffect(() => {
@@ -572,8 +576,7 @@ export default function WorkspacePage() {
           current_focus: null,
           attempts_on_current_focus,
           evidenceMap,
-          // Back-compat fallback (should be unused once distillation succeeds)
-          articleText: evidenceMap ? undefined : articleText,
+          articleText: articleText ?? undefined,
         }),
       });
       if (!response.ok) {
@@ -674,7 +677,7 @@ export default function WorkspacePage() {
           current_focus: completedSection.currentFocus ?? null,
           attempts_on_current_focus,
           evidenceMap,
-          articleText: evidenceMap ? undefined : articleText,
+          articleText: articleText ?? undefined,
         }),
       });
       if (!response.ok) {
@@ -797,6 +800,7 @@ export default function WorkspacePage() {
           body: JSON.stringify({
             article_title: finalTitle,
             article_filename: articleFileName ?? null,
+            manuscript_text: articleText ?? "",
             sections,
           }),
         });
@@ -1257,7 +1261,7 @@ export default function WorkspacePage() {
                   : "bg-slate-100 hover:bg-slate-200 text-slate-700"
               }`}
             >
-              <span className="font-medium">{completedSections.length}/{TOTAL_STEPS}</span>
+              <span className="font-medium">{activeSectionCount}/{TOTAL_STEPS}</span>
               <div className={`w-16 h-1.5 rounded-full overflow-hidden ${theme === "dark" ? "bg-zinc-700" : "bg-slate-300"}`}>
                 <motion.div
                   className="h-full bg-blue-500 rounded-full"
@@ -1471,14 +1475,14 @@ export default function WorkspacePage() {
                         </span>
                       )}
                     </div>
-                    {isLocked && (
+                    {isSectionSubmitted && (
                       <span
                         className={`inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide px-1.5 py-0.5 rounded ${
                           theme === "dark"
                             ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/25"
                             : "bg-emerald-50 text-emerald-700 border border-emerald-200"
                         }`}
-                        title="This section was already submitted. Answers are read-only."
+                        title="This section was submitted to coach review."
                       >
                         <Lock className="w-3 h-3" />
                         Submitted
@@ -1489,20 +1493,24 @@ export default function WorkspacePage() {
 
                 <div className="p-4 space-y-4">
                   {currentStep?.subSteps.map((sub) => {
-                    const isFocusField =
-                      isSocraticLoopActive && completedSection?.currentFocus === sub.id;
+                    const fieldStatus = getFieldStatus(sub.id);
+                    const isFocusField = fieldStatus === "active";
+                    const isQueuedField = fieldStatus === "queued";
+                    const isApprovedField = fieldStatus === "approved";
                     const value = sectionAnswers[sub.id] ?? "";
 
                     return (
                       <div
                         key={sub.id}
-                        className={`rounded-lg border p-3 transition-all ${
+                        className={`rounded-lg border p-3 transition-all duration-300 ${
                           isFocusField
                             ? "border-amber-400 ring-2 ring-amber-300/40"
+                            : isApprovedField
+                              ? "border-green-500 ring-1 ring-green-500/30"
                             : theme === "dark"
                               ? "border-zinc-800"
                               : "border-slate-200"
-                        }`}
+                        } ${isQueuedField ? "opacity-90" : ""}`}
                       >
                         <label
                           htmlFor={`field-${sub.id}`}
@@ -1516,6 +1524,12 @@ export default function WorkspacePage() {
                               Current focus
                             </span>
                           )}
+                          {isApprovedField && (
+                            <span className="ml-2 inline-flex items-center gap-1 text-[10px] uppercase tracking-wide text-green-600">
+                              <CheckCircle2 className="w-3 h-3" />
+                              Approved
+                            </span>
+                          )}
                         </label>
 
                         {sub.options ? (
@@ -1526,14 +1540,18 @@ export default function WorkspacePage() {
                               fieldRefs.current[sub.id] = node;
                             }}
                             onChange={(e) => {
-                              if (isLocked) return;
+                              if (isLocked || isApprovedField) return;
                               const next = e.target.value;
                               setSectionAnswers((prev) => ({ ...prev, [sub.id]: next }));
                               setSubStepAnswer(sub.id, next);
                             }}
-                            disabled={isAnalyzing || isLocked}
+                            disabled={isAnalyzing || isLocked || isApprovedField}
                             className={`w-full h-10 px-3 rounded-md text-sm focus:outline-none transition-colors ${
-                              theme === "dark"
+                              isApprovedField
+                                ? theme === "dark"
+                                  ? "bg-emerald-900/20 border border-green-700 text-zinc-300 cursor-not-allowed"
+                                  : "bg-emerald-50 border border-green-300 text-slate-700 cursor-not-allowed"
+                                : theme === "dark"
                                 ? "bg-zinc-900/50 border border-zinc-700 text-zinc-200"
                                 : "bg-white border border-slate-300 text-slate-800"
                             }`}
@@ -1553,18 +1571,28 @@ export default function WorkspacePage() {
                             }}
                             value={value}
                             onChange={(e) => {
-                              if (isLocked) return;
+                              if (isLocked || isApprovedField) return;
                               const next = e.target.value;
                               setSectionAnswers((prev) => ({ ...prev, [sub.id]: next }));
                               setSubStepAnswer(sub.id, next);
                             }}
-                            disabled={isAnalyzing || isLocked}
-                            readOnly={isLocked}
-                            placeholder={isLocked ? "(no answer recorded)" : sub.placeholder || "Enter your response..."}
+                            disabled={isAnalyzing || isLocked || isApprovedField}
+                            readOnly={isLocked || isApprovedField}
+                            placeholder={
+                              isApprovedField
+                                ? "(approved)"
+                                : isLocked
+                                  ? "(no answer recorded)"
+                                  : sub.placeholder || "Enter your response..."
+                            }
                             className={`w-full min-h-[84px] p-3 rounded-md resize-y text-sm focus:outline-none transition-colors ${
-                              isLocked ? "cursor-not-allowed opacity-90" : ""
+                              isLocked || isApprovedField ? "cursor-not-allowed opacity-90" : ""
                             } ${
-                              theme === "dark"
+                              isApprovedField
+                                ? theme === "dark"
+                                  ? "bg-emerald-900/20 border border-green-700 text-zinc-200 placeholder:text-green-500/80"
+                                  : "bg-emerald-50 border border-green-300 text-slate-800 placeholder:text-green-600/70"
+                                : theme === "dark"
                                 ? "bg-zinc-900/50 border border-zinc-700 text-zinc-200 placeholder:text-zinc-500"
                                 : "bg-white border border-slate-300 text-slate-800 placeholder:text-slate-400"
                             }`}
@@ -1574,7 +1602,7 @@ export default function WorkspacePage() {
                     );
                   })}
 
-                  {!isLocked && (
+                  {!isSectionSubmitted && (
                     <div className="pt-1 flex justify-end">
                       <button
                         onClick={handleSubmitToAI}
@@ -1662,31 +1690,9 @@ export default function WorkspacePage() {
                       </div>
                     )}
 
-                    {/* Coach Feedback */}
+                    {/* Unified Coach Chat */}
                     {currentAiResponse && (
                       <div className="workspace-card overflow-hidden">
-                        <div className={`px-4 py-3 border-b ${
-                          theme === "dark" ? "border-zinc-800 bg-zinc-900/30" : "border-slate-200 bg-slate-50"
-                        }`}>
-                          <span className={`text-sm font-semibold flex items-center gap-2 ${theme === "dark" ? "text-zinc-200" : "text-slate-700"}`}>
-                            <GraduationCap className="w-4 h-4 text-blue-400" />
-                            Journal Coach
-                          </span>
-                        </div>
-                        <div className="p-4">
-                          <div className="prose-clinical text-sm">
-                            <ReactMarkdown>{currentAiResponse}</ReactMarkdown>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Socratic Chat Loop */}
-                    {currentAiResponse && completedSection && (
-                      <div
-                        ref={socraticChatRef}
-                        className="workspace-card overflow-hidden"
-                      >
                         <div
                           className={`px-4 py-3 border-b ${
                             theme === "dark"
@@ -1696,11 +1702,12 @@ export default function WorkspacePage() {
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span
-                              className={`text-sm font-semibold ${
+                              className={`text-sm font-semibold flex items-center gap-2 ${
                                 theme === "dark" ? "text-zinc-200" : "text-slate-700"
                               }`}
                             >
-                              Socratic Chat
+                              <GraduationCap className="w-4 h-4 text-blue-400" />
+                              Journal Coach
                             </span>
                             <span
                               className={`text-xs px-2 py-0.5 rounded-full ${
@@ -1713,71 +1720,123 @@ export default function WorkspacePage() {
                             </span>
                           </div>
                         </div>
-                        <div className="p-4 space-y-3">
-                          {activeConversation.length > 1 && (
-                            <div
-                              className={`rounded-md border p-3 max-h-44 overflow-y-auto space-y-2 ${
-                                theme === "dark"
-                                  ? "border-zinc-700 bg-zinc-900/30"
-                                  : "border-slate-200 bg-slate-50/70"
-                              }`}
-                            >
-                              {activeConversation.map((msg, idx) => (
-                                <div key={`${msg.role}-${idx}`} className="text-sm">
-                                  <span className="font-semibold mr-1">
-                                    {msg.role === "user" ? "You:" : "Coach:"}
-                                  </span>
-                                  <span className={theme === "dark" ? "text-zinc-300" : "text-slate-700"}>
-                                    {msg.content}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
 
-                          <div className="space-y-2">
-                            <Textarea
-                              value={coachReplyInput}
-                              onChange={(e) => setCoachReplyInput(e.target.value)}
-                              placeholder={
-                                isSocraticLoopActive
-                                  ? "Reply to the coach..."
-                                  : "Section approved. No further reply required."
-                              }
-                              disabled={!isSocraticLoopActive || isSendingCoachReply || isAnalyzing}
-                              rows={3}
-                              className="text-sm"
-                            />
-                            <div className="flex items-center justify-between gap-2">
-                              <p className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
-                                {isSocraticLoopActive
-                                  ? "Continue the Socratic loop until approval."
-                                  : "Coach approved this section. You can proceed."}
-                              </p>
-                              <Button
-                                onClick={handleSendCoachReply}
-                                disabled={
-                                  !isSocraticLoopActive ||
-                                  !coachReplyInput.trim() ||
-                                  isSendingCoachReply ||
-                                  isAnalyzing
-                                }
-                                className="gap-2"
-                                size="sm"
+                        <div
+                          className={`p-4 space-y-3 max-h-96 overflow-y-auto ${
+                            theme === "dark" ? "bg-zinc-950/30" : "bg-slate-50/40"
+                          }`}
+                        >
+                          {(activeConversation.length > 0
+                            ? activeConversation
+                            : [
+                                {
+                                  role: "coach" as const,
+                                  content: currentAiResponse,
+                                  createdAt: new Date().toISOString(),
+                                },
+                              ]
+                          ).map((msg, idx) => {
+                            const isUser = msg.role === "user";
+                            return (
+                              <div
+                                key={`${msg.role}-${idx}`}
+                                className={`flex ${isUser ? "justify-end" : "justify-start"}`}
                               >
-                                {isSendingCoachReply ? (
-                                  <>
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                    Sending...
-                                  </>
-                                ) : (
-                                  <>
-                                    <Send className="w-4 h-4" />
-                                    Send Reply
-                                  </>
-                                )}
-                              </Button>
-                            </div>
+                                <div
+                                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
+                                    isUser
+                                      ? theme === "dark"
+                                        ? "bg-blue-500/25 border border-blue-400/40 text-blue-100"
+                                        : "bg-blue-100 border border-blue-200 text-blue-900"
+                                      : theme === "dark"
+                                        ? "bg-zinc-800 text-zinc-100 border border-zinc-700"
+                                        : "bg-slate-100 text-slate-800 border border-slate-200"
+                                  }`}
+                                >
+                                  <p
+                                    className={`mb-1 text-[11px] font-semibold uppercase tracking-wide ${
+                                      isUser
+                                        ? theme === "dark"
+                                          ? "text-blue-200"
+                                          : "text-blue-700"
+                                        : theme === "dark"
+                                          ? "text-zinc-400"
+                                          : "text-slate-500"
+                                    }`}
+                                  >
+                                    {isUser ? "You" : "Coach"}
+                                  </p>
+                                  <div className="prose-clinical prose-p:my-0 prose-headings:my-1 text-sm text-inherit [&_*]:text-inherit">
+                                    <ReactMarkdown>{msg.content}</ReactMarkdown>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          <div ref={socraticChatRef} />
+                        </div>
+
+                        <div
+                          className={`sticky bottom-0 border-t p-4 space-y-2 ${
+                            theme === "dark"
+                              ? "border-zinc-800 bg-zinc-950"
+                              : "border-slate-200 bg-white"
+                          }`}
+                        >
+                          <Textarea
+                            value={coachReplyInput}
+                            onChange={(e) => setCoachReplyInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !e.shiftKey) {
+                                e.preventDefault();
+                                if (
+                                  isSocraticLoopActive &&
+                                  coachReplyInput.trim() &&
+                                  !isSendingCoachReply &&
+                                  !isAnalyzing
+                                ) {
+                                  handleSendCoachReply();
+                                }
+                              }
+                            }}
+                            placeholder={
+                              isSocraticLoopActive
+                                ? "Reply to the coach..."
+                                : "Section approved. No further reply required."
+                            }
+                            disabled={!isSocraticLoopActive || isSendingCoachReply || isAnalyzing}
+                            rows={3}
+                            className="text-sm"
+                          />
+                          <div className="flex items-center justify-between gap-2">
+                            <p className={`text-xs ${theme === "dark" ? "text-zinc-500" : "text-slate-500"}`}>
+                              {isSocraticLoopActive
+                                ? "Press Enter to send, Shift+Enter for a new line."
+                                : "Coach approved this section. You can proceed."}
+                            </p>
+                            <Button
+                              onClick={handleSendCoachReply}
+                              disabled={
+                                !isSocraticLoopActive ||
+                                !coachReplyInput.trim() ||
+                                isSendingCoachReply ||
+                                isAnalyzing
+                              }
+                              className="gap-2"
+                              size="sm"
+                            >
+                              {isSendingCoachReply ? (
+                                <>
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                  Sending...
+                                </>
+                              ) : (
+                                <>
+                                  <Send className="w-4 h-4" />
+                                  Send Reply
+                                </>
+                              )}
+                            </Button>
                           </div>
                         </div>
                       </div>

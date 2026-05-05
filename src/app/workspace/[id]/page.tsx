@@ -6,9 +6,8 @@
  * The dashboard "My Appraisals" table links each row here. We:
  *
  *   1. Fetch the saved appraisal from Supabase (sections + presenter info).
- *   2. Hydrate the Zustand store via `loadAppraisal()` — this fills in
- *      sentinel values for `articleText` and `evidenceMap` so the workspace
- *      neither prompts for an upload nor tries to re-distill.
+ *   2. Hydrate the Zustand store via `loadAppraisal()` with the persisted
+ *      manuscript text so resumed coaching remains evidence-grounded.
  *   3. router.replace("/workspace") so the URL is clean and a refresh on
  *      that page doesn't try to re-fetch with a stale id.
  *
@@ -31,6 +30,7 @@ interface SavedAppraisalRow {
   id: string;
   article_title: string;
   article_filename: string | null;
+  manuscript_text: string | null;
   sections: unknown;
 }
 
@@ -55,6 +55,17 @@ function normalizeSections(raw: unknown): CompletedSection[] {
       aiResponse: String(o.aiResponse ?? ""),
       finalSummaryBlock: String(o.finalSummaryBlock ?? ""),
       completedAt: date,
+      coachStatus: o.coachStatus as CompletedSection["coachStatus"],
+      coachConversation:
+        (o.coachConversation as CompletedSection["coachConversation"]) ?? [],
+      socraticQueue:
+        (o.socraticQueue as CompletedSection["socraticQueue"]) ?? [],
+      currentFocus:
+        (o.currentFocus as CompletedSection["currentFocus"]) ?? null,
+      attemptsOnCurrentFocus:
+        typeof o.attemptsOnCurrentFocus === "number"
+          ? o.attemptsOnCurrentFocus
+          : 0,
     };
   });
 }
@@ -79,7 +90,7 @@ export default function OpenSavedAppraisalPage({
 
         const { data: appraisal, error: appraisalError } = await supabase
           .from("appraisals")
-          .select("id, article_title, article_filename, sections")
+          .select("id, article_title, article_filename, manuscript_text, sections")
           .eq("id", id)
           .single<SavedAppraisalRow>();
 
@@ -93,6 +104,11 @@ export default function OpenSavedAppraisalPage({
         const sections = normalizeSections(appraisal.sections);
         if (sections.length === 0) {
           throw new Error("That appraisal has no saved sections to review.");
+        }
+        if (!appraisal.manuscript_text?.trim()) {
+          throw new Error(
+            "This appraisal is missing manuscript text and cannot resume coaching context."
+          );
         }
 
         // Pull the presenter's display name from their profile so the
@@ -124,6 +140,7 @@ export default function OpenSavedAppraisalPage({
             articleTitle: appraisal.article_title,
           },
           articleFileName: appraisal.article_filename,
+          articleText: appraisal.manuscript_text,
           completedSections: sections,
         });
 

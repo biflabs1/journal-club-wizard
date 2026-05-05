@@ -6,6 +6,7 @@ import type { CompletedSection } from "@/lib/types";
 export interface SaveAppraisalRequest {
   article_title: string;
   article_filename: string | null;
+  manuscript_text: string;
   sections: CompletedSection[];
 }
 
@@ -23,11 +24,17 @@ export async function POST(request: NextRequest) {
     }
 
     const body: SaveAppraisalRequest = await request.json();
-    const { article_title, article_filename, sections } = body;
+    const { article_title, article_filename, manuscript_text, sections } = body;
 
     if (!sections || sections.length === 0) {
       return NextResponse.json(
         { error: "No completed sections to save." },
+        { status: 400 }
+      );
+    }
+    if (!manuscript_text || !manuscript_text.trim()) {
+      return NextResponse.json(
+        { error: "Missing manuscript text." },
         { status: 400 }
       );
     }
@@ -50,6 +57,7 @@ export async function POST(request: NextRequest) {
         organization_id,
         article_title: article_title || "Untitled Article",
         article_filename: article_filename ?? null,
+        manuscript_text: manuscript_text.trim(),
         sections: sections as unknown as object,
         completed_steps: sections.length,
       })

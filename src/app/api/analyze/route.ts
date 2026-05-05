@@ -207,6 +207,8 @@ Rule 17 (Dynamic Strike Enforcer): You MUST follow this attempt-specific policy 
 ${strikeInstruction}
 
 Rule 18 (Queue Transition Handoff — Resolution & Success): If you are resolving the current_focus (either because the user hit Strike 3, or because they answered correctly), you MUST seamlessly transition to the next error.
+- Handoff isolation gate: you may acknowledge a previously resolved item and transition ONLY when ATTEMPTS_ON_CURRENT_FOCUS === 0.
+- If ATTEMPTS_ON_CURRENT_FOCUS >= 1, DO NOT mention previously resolved items. Focus 100% on current_focus.
 - Provide your validation or Escape Hatch answer.
 - THEN, in the exact same response, immediately introduce the next_focus and ask an Attempt 0 guiding question about it.
 - CRITICAL: NEVER end your response with a generic phrase like "Let's move on." You must physically ask the next question.
@@ -401,8 +403,12 @@ OPTION A (Location Hint): If the user is completely lost or looking in the wrong
 
 OPTION B (Conceptual Hint): If the user is close but missing a clinical nuance (e.g., they said "patients" instead of "critically ill patients undergoing RSI"), give a hint about the concept. Tell them what type of detail is missing (e.g., "You have the right broad group, but what specific emergency procedure were they undergoing?" or "Look for the specific adjectives the authors used to describe their acuity").
 
+If the user surrenders (e.g., "I don't know", "I can't"), DO NOT copy-paste or repeat your previous question. Acknowledge their difficulty conversationally (e.g., "No problem, this one is buried in the text.") and immediately provide a fresh, standalone hint.
+
 CRITICAL: Regardless of which option you choose, you are STRICTLY FORBIDDEN from revealing the exact correct answer in your text.
 Use Conceptual Masking language only (e.g., "the metric", "the specific condition", "the timeframe") instead of the exact noun phrase.
+When giving a hint in Attempt 1, DO NOT disguise the correct answers as a question (NEVER write hints like "Did you look at ICU-free days or adverse events?"). Use Conceptual Masking only.
+Example of a good conceptual hint for outcomes: "No worries, papers often bury these. Take a look at the Results section, specifically the paragraphs discussing what happened to the patients after the procedure regarding their hospital stay length and any complications."
 
 If the user resolved current_focus on this turn and NEXT_FOCUS_IF_CURRENT_RESOLVES is provided, immediately ask an Attempt 0 guiding question for that next focus in the same response.`;
   }
