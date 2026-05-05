@@ -333,6 +333,7 @@ export default function WorkspacePage() {
   const [currentAiResponse, setCurrentAiResponse] = useState<string | null>(null);
   const [slideDraft, setSlideDraft] = useState<string | null>(null);
   const [coachReplyInput, setCoachReplyInput] = useState("");
+  const [localCurrentFocus, setLocalCurrentFocus] = useState<string | null>(null);
   const [isSendingCoachReply, setIsSendingCoachReply] = useState(false);
   const [sectionConversations, setSectionConversations] = useState<
     Partial<Record<string, CoachMessage[]>>
@@ -370,6 +371,7 @@ export default function WorkspacePage() {
       []
     : [];
   const currentSocraticQueue = completedSection?.socraticQueue ?? [];
+  const effectiveCurrentFocus = localCurrentFocus ?? completedSection?.currentFocus ?? null;
   const currentCoachStatus: CoachReviewStatus | null = completedSection
     ? currentSocraticQueue.length > 0
       ? "needs_work"
@@ -378,16 +380,17 @@ export default function WorkspacePage() {
   const isSocraticLoopActive = currentSocraticQueue.length > 0;
   const isSectionApproved = Boolean(completedSection) && !isSocraticLoopActive;
   const isLocked = isSectionApproved;
+  const isCoachLoading = isAnalyzing || isSendingCoachReply;
   const hasCoachResponse = Boolean(completedSection?.aiResponse || currentAiResponse);
 
   const getFieldStatus = useCallback(
     (fieldId: string): "neutral" | "approved" | "active" | "queued" => {
       if (!hasCoachResponse || !completedSection) return "neutral";
-      if (completedSection.currentFocus === fieldId) return "active";
+      if (effectiveCurrentFocus === fieldId) return "active";
       if (currentSocraticQueue.includes(fieldId)) return "queued";
       return "approved";
     },
-    [completedSection, currentSocraticQueue, hasCoachResponse]
+    [completedSection, currentSocraticQueue, hasCoachResponse, effectiveCurrentFocus]
   );
 
   const extractedTitle = useMemo(() => {
@@ -480,9 +483,11 @@ export default function WorkspacePage() {
       // Apply PICO fallback synthesis on read — covers sections saved
       // before the enrichment helper existed as well as fresh ones.
       setSlideDraft(enrichPicoSlide(completedSection.finalSummaryBlock));
+      setLocalCurrentFocus(completedSection.currentFocus ?? null);
     } else {
       setCurrentAiResponse(null);
       setSlideDraft(null);
+      setLocalCurrentFocus(null);
     }
     setCoachReplyInput("");
   }, [currentStepIndex, completedSection]);
@@ -507,7 +512,7 @@ export default function WorkspacePage() {
   // forcing a full scroll jump back up the page.
   useEffect(() => {
     if (!isSocraticLoopActive) return;
-    const focusId = completedSection?.currentFocus;
+    const focusId = effectiveCurrentFocus;
     if (!focusId) return;
     const node = fieldRefs.current[focusId];
     if (!node) return;
@@ -516,7 +521,7 @@ export default function WorkspacePage() {
     } else {
       node.focus();
     }
-  }, [isSocraticLoopActive, completedSection?.currentFocus, currentStepIndex]);
+  }, [isSocraticLoopActive, effectiveCurrentFocus, currentStepIndex]);
 
   // Keep the active Socratic conversation visible while replies are sent
   // or when focus advances, to avoid jumpy context loss.
@@ -528,7 +533,7 @@ export default function WorkspacePage() {
       block: "nearest",
     });
   }, [
-    completedSection?.currentFocus,
+    effectiveCurrentFocus,
     activeConversation.length,
     isSendingCoachReply,
   ]);
@@ -599,6 +604,7 @@ export default function WorkspacePage() {
 
       setCurrentAiResponse(data.coach_feedback);
       setSlideDraft(enrichedSlide || null);
+      setLocalCurrentFocus(data.current_focus);
       if (currentStep.id) {
         setSectionConversations((prev) => ({
           ...prev,
@@ -660,9 +666,10 @@ export default function WorkspacePage() {
       };
       const nextHistory: CoachMessage[] = [...activeConversation, userMessage];
 
+      const focusForRequest = effectiveCurrentFocus;
       const attempts_on_current_focus =
-        completedSection.currentFocus &&
-        completedSection.socraticQueue?.[0] === completedSection.currentFocus
+        focusForRequest &&
+        completedSection.socraticQueue?.[0] === focusForRequest
           ? (completedSection.attemptsOnCurrentFocus ?? 0) + 1
           : 0;
       console.log("Sending attempts:", attempts_on_current_focus);
@@ -674,7 +681,7 @@ export default function WorkspacePage() {
           userAttempt: completedSection.userAttempt,
           conversationHistory: nextHistory,
           socratic_queue: completedSection.socraticQueue ?? [],
-          current_focus: completedSection.currentFocus ?? null,
+          current_focus: focusForRequest,
           attempts_on_current_focus,
           evidenceMap,
           articleText: articleText ?? undefined,
@@ -699,6 +706,7 @@ export default function WorkspacePage() {
       setCurrentAiResponse(data.coach_feedback);
       setSlideDraft(enrichedSlide || null);
       setCoachReplyInput("");
+      setLocalCurrentFocus(data.current_focus);
       if (currentStep.id) {
         setSectionConversations((prev) => ({
           ...prev,
@@ -1297,7 +1305,7 @@ export default function WorkspacePage() {
                         All Sections
                       </p>
                     </div>
-                    <ScrollArea className="max-h-80">
+                    <div className="max-h-80 overflow-y-auto">
                       <div className="p-1">
                         {JOURNAL_CLUB_STEPS.map((step, idx) => {
                           const completed = completedSections.some(s => s.stepId === step.id);
@@ -1330,7 +1338,7 @@ export default function WorkspacePage() {
                           );
                         })}
                       </div>
-                    </ScrollArea>
+                    </div>
                   </motion.div>
                 </>
               )}
@@ -1612,12 +1620,14 @@ export default function WorkspacePage() {
                             (sub) => (sectionAnswers[sub.id] ?? "").trim().length > 0
                           )
                         }
-                        className="btn-primary text-sm h-10 px-5 flex items-center gap-2"
+                        className={`btn-primary text-sm h-10 px-5 flex items-center gap-2 ${
+                          isAnalyzing ? "opacity-50 cursor-not-allowed" : ""
+                        }`}
                       >
                         {isAnalyzing ? (
                           <>
                             <Loader2 className="w-4 h-4 animate-spin" />
-                            Appraising...
+                            Working...
                           </>
                         ) : (
                           <>
@@ -1640,10 +1650,34 @@ export default function WorkspacePage() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -10 }}
                     transition={{ duration: 0.3 }}
-                    className="workspace-card p-8 text-center"
+                    className="workspace-card overflow-hidden"
                   >
-                    <Loader2 className="w-8 h-8 text-blue-500 animate-spin mx-auto mb-3" />
-                    <p className={`text-sm ${theme === "dark" ? "text-zinc-400" : "text-slate-500"}`}>Analyzing your responses...</p>
+                    <div
+                      className={`px-4 py-3 border-b ${
+                        theme === "dark"
+                          ? "border-zinc-800 bg-zinc-900/30"
+                          : "border-slate-200 bg-slate-50"
+                      }`}
+                    >
+                      <span
+                        className={`text-sm font-semibold flex items-center gap-2 ${
+                          theme === "dark" ? "text-zinc-200" : "text-slate-700"
+                        }`}
+                      >
+                        <GraduationCap className="w-4 h-4 text-blue-400" />
+                        Journal Coach
+                      </span>
+                    </div>
+                    <div className="p-4 space-y-2">
+                      <p
+                        className={`text-sm animate-pulse ${
+                          theme === "dark" ? "text-indigo-300" : "text-indigo-600"
+                        }`}
+                      >
+                        Coach is reviewing...
+                      </p>
+                      <div className="h-1 w-full bg-gradient-to-r from-blue-500 via-indigo-400 to-blue-500 bg-[length:200%_auto] animate-pulse rounded-full" />
+                    </div>
                   </motion.div>
                 )}
 
@@ -1773,6 +1807,18 @@ export default function WorkspacePage() {
                               </div>
                             );
                           })}
+                          {isCoachLoading && (
+                            <div className="pt-1">
+                              <p
+                                className={`text-xs mb-2 animate-pulse ${
+                                  theme === "dark" ? "text-indigo-300" : "text-indigo-600"
+                                }`}
+                              >
+                                Generating feedback...
+                              </p>
+                              <div className="h-1 w-full bg-gradient-to-r from-blue-500 via-indigo-400 to-blue-500 bg-[length:200%_auto] animate-pulse rounded-full" />
+                            </div>
+                          )}
                           <div ref={socraticChatRef} />
                         </div>
 
@@ -1822,13 +1868,15 @@ export default function WorkspacePage() {
                                 isSendingCoachReply ||
                                 isAnalyzing
                               }
-                              className="gap-2"
+                              className={`gap-2 ${
+                                isCoachLoading ? "opacity-50 cursor-not-allowed" : ""
+                              }`}
                               size="sm"
                             >
-                              {isSendingCoachReply ? (
+                              {isCoachLoading ? (
                                 <>
                                   <Loader2 className="w-4 h-4 animate-spin" />
-                                  Sending...
+                                  Working...
                                 </>
                               ) : (
                                 <>

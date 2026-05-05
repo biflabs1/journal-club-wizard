@@ -50,22 +50,59 @@ export async function POST(request: NextRequest) {
 
     const organization_id = profile?.organization_id ?? null;
 
-    const { data, error } = await db
+    const insertPayload = {
+      user_id: user.id,
+      organization_id,
+      article_title: article_title || "Untitled Article",
+      article_filename: article_filename ?? null,
+      manuscript_text: manuscript_text.trim(),
+      sections: sections as unknown as object,
+      completed_steps: sections.length,
+    };
+
+    let { data, error } = await db
       .from("appraisals")
-      .insert({
-        user_id: user.id,
-        organization_id,
-        article_title: article_title || "Untitled Article",
-        article_filename: article_filename ?? null,
-        manuscript_text: manuscript_text.trim(),
-        sections: sections as unknown as object,
-        completed_steps: sections.length,
-      })
+      .insert(insertPayload)
       .select("id")
       .single();
 
+    // Back-compat fallback for environments that haven't run the
+    // manuscript_text migration yet. This keeps save working while
+    // still preferring manuscript persistence when available.
+    if (
+      error &&
+      typeof error.message === "string" &&
+      (error.message.includes("manuscript_text") ||
+        error.message.includes("column") ||
+        error.message.includes("schema cache"))
+    ) {
+      console.error(
+        "[save-appraisal] manuscript_text column missing; retrying legacy insert:",
+        error
+      );
+      const legacyInsert = await db
+        .from("appraisals")
+        .insert({
+          user_id: user.id,
+          organization_id,
+          article_title: article_title || "Untitled Article",
+          article_filename: article_filename ?? null,
+          sections: sections as unknown as object,
+          completed_steps: sections.length,
+        })
+        .select("id")
+        .single();
+      data = legacyInsert.data;
+      error = legacyInsert.error;
+    }
+
     if (error) {
-      console.error("[save-appraisal] DB error:", error);
+      console.error("[save-appraisal] DB error:", error, {
+        userId: user.id,
+        articleTitle: article_title,
+        manuscriptLength: manuscript_text.length,
+        sectionsCount: sections.length,
+      });
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 

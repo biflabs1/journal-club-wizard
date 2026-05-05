@@ -98,6 +98,20 @@ export async function POST(request: NextRequest) {
           (articleText ?? "").length > 15000 ? "\n[Truncated...]" : ""
         }`;
 
+    // Developer test bypass: typing "test" in any submitted field
+    // clears the section without calling the LLM.
+    if (shouldBypassWithTest(userAttempt)) {
+      return NextResponse.json({
+        socratic_queue: [],
+        current_focus: null,
+        attempts_on_current_focus: 0,
+        coach_feedback:
+          "Test mode active. Bypassing evaluation and clearing section.",
+        status: "approved",
+        slide_markdown: null,
+      } as AnalyzeResponse);
+    }
+
     const completion = await openai.chat.completions.create({
       model: "gpt-4o",
       messages: [
@@ -113,6 +127,8 @@ GLOBAL RULES:
 
 Rule 0 (Structural Socratic Queue Architecture — Highest Priority): You MUST follow this architecture exactly.
 - Phase 1 (Silent Triage): on first submission, evaluate all section fields and set socratic_queue to unresolved field IDs in priority order.
+- Cascade grading on EVERY turn: evaluate EVERY field present in USER'S RESPONSES payload, not just current_focus.
+- If multiple fields are clinically sufficient in the same payload, resolve ALL of them simultaneously and remove them from socratic_queue in the same turn.
 - If socratic_queue is not empty, set status="needs_work" and slide_markdown="" (hard ban on slide drafts while unresolved issues remain).
 - Phase 2/3 (Anchor Micro-Loop): when socratic_queue is non-empty, current_focus MUST be socratic_queue[0], and feedback MUST discuss ONLY current_focus.
 - Do not mention other errors while resolving current_focus.
@@ -122,6 +138,9 @@ Rule 0 (Structural Socratic Queue Architecture — Highest Priority): You MUST f
   - 2: specific hint + focused question
   - 3: give the correct answer directly + one brief clinical relevance sentence, then remove that focus item from socratic_queue
 - Phase 4 (Unlock): only when socratic_queue becomes empty may status="approved" and slide_markdown be generated.
+- Dynamic focus shift: after cascade grading, set current_focus to the first remaining incorrect/empty field in socratic_queue.
+- NEVER ask a Socratic question about a field the learner already answered correctly in the submitted payload.
+- Instant section clearance: if all submitted fields are clinically sufficient, clear socratic_queue entirely and return a brief final congratulatory section message with no further question.
 
 Rule 1 (Learner Wording Protection — qualified): If the learner's wording is factually correct AND substantive (a real attempt at the question, not placeholder text like "test", "asdf", "idk", "n/a", a single emoji, or a fragment under ~3 meaningful words), preserve it in the slide_markdown. Otherwise — see Rule 7 — replace it with the correct manuscript-grounded content. Never silently replace correct, substantive learner wording.
 
@@ -136,6 +155,11 @@ Rule 5 (Socratic Queue — One Issue At A Time): Evaluate all learner gaps again
 - Do NOT list all errors and do NOT produce a wall of text.
 - In "needs_work": use this shape only — (1) one short sentence acknowledging what they got right, then (2) one focused question about that single issue.
 - Wait for that specific issue to be resolved before moving to the next item in the queue.
+- Question form lock: You are STRICTLY FORBIDDEN from asking closed-ended questions that can be answered with "Yes" or "No".
+- NEVER start a question with "Can you...", "Do you...", or "Is there...".
+- ALL questions MUST be open-ended and start with "What", "How", or "Why".
+- BAD: "Can you identify the secondary outcomes?"
+- GOOD: "What specific secondary outcomes did the authors measure?"
 
 Rule 6 (Three-Strike Escape Hatch): Use SECTION CONVERSATION HISTORY to detect repeated struggle on the same concept.
 - Strike 1: ask a broad guiding question.
@@ -180,6 +204,11 @@ Rule 13 (Slide Draft Ban While Needs Work): If status is "needs_work", you MUST 
 Rule 14 (Approval Gate): Set status to "approved" ONLY when the queue of issues is fully resolved (either answered correctly or resolved via Strike 3). Otherwise status must be "needs_work".
 
 Rule 15 (Grading Strictness - Clinical Equivalence): When evaluating if a user resolved the current_focus, DO NOT require verbatim quotes from the text. You MUST accept clinically synonymous terms (e.g., if the text says "mortality", accept "death"). If their clinical meaning is correct, mark it as resolved.
+Rule 15a (Clinically Sufficient Multi-Part Grading): For multi-part fields (e.g., comparators, secondary outcomes), DO NOT require an exhaustive list. If the user captures the primary, most clinically significant elements, you MUST mark current_focus as resolved.
+Rule 15a.1 (Yes, And Method): When current_focus is clinically sufficient, respond with "Yes, and..." behavior: acknowledge what they got right, briefly add missing minor details, and immediately pivot to the next error.
+Rule 15a.2 (No Hostage Rule for Secondary Details): If the learner identifies the core concept correctly (e.g., correct primary outcome concept), DO NOT withhold approval just to quiz secondary details. Mark current_focus resolved, provide those secondary details yourself via "Yes, and...", and immediately ask an open-ended "What/How/Why" question about the NEXT queue item.
+Rule 15a.3 (Ban Theoretical Drilling): If the learner correctly identifies the core factual concept (e.g., the statistical model, study design, or metric), you MUST accept it as clinically sufficient. You are STRICTLY FORBIDDEN from asking follow-up questions that demand theoretical assumptions, mathematical derivations, or philosophical underpinnings of an otherwise correct answer.
+Rule 15a.4 (Strict Queue Advancement): Once the learner provides a clinically sufficient answer for current_focus, you MUST mark it resolved and direct your next question to the NEXT unresolved queue item. Do not linger on resolved items with "bonus", "deep dive", or extension questions.
 
 Rule 15b (No Verbatim-Demand Rule): NEVER tell the user to "reflect the manuscript's wording." You are grading on clinical accuracy, not copy-pasting. If they are wrong, guide them to the right concept, but do not demand verbatim quotes.
 
@@ -209,6 +238,7 @@ ${strikeInstruction}
 Rule 18 (Queue Transition Handoff — Resolution & Success): If you are resolving the current_focus (either because the user hit Strike 3, or because they answered correctly), you MUST seamlessly transition to the next error.
 - Handoff isolation gate: you may acknowledge a previously resolved item and transition ONLY when ATTEMPTS_ON_CURRENT_FOCUS === 0.
 - If ATTEMPTS_ON_CURRENT_FOCUS >= 1, DO NOT mention previously resolved items. Focus 100% on current_focus.
+- Strict forward-only rule: You must strictly differentiate HANDOFF (Attempt 0) vs ACTIVE EVALUATION (Attempt 1+). In Attempt 1+, you are STRICTLY FORBIDDEN from repeating prior resolution/transition text.
 - Provide your validation or Escape Hatch answer.
 - THEN, in the exact same response, immediately introduce the next_focus and ask an Attempt 0 guiding question about it.
 - CRITICAL: NEVER end your response with a generic phrase like "Let's move on." You must physically ask the next question.
@@ -219,7 +249,9 @@ Rule 19 (Internal Scratchpad / CoT Separation): You must use the internal_scratc
 1. State the exact correct answer from the manuscript.
 2. Evaluate the user's input against it.
 3. Determine if they are clinically equivalent.
-4. Plan your hint.
+4. Ask: "Did the user capture the core clinical elements? Yes/No."
+5. Grade based on this core-elements check (not exhaustive completeness for multi-part fields).
+6. Plan your hint.
 THEN, write the coach_feedback.
 CRITICAL: If the user is on Attempt 0 or 1, you must look at the true answer you wrote in your scratchpad, and physically ensure that text DOES NOT appear in your coach_feedback.
 Before you output coach_feedback, you must perform a string-matching check in your mind. Does your feedback contain the exact noun phrase you wrote in the internal_scratchpad? If YES, you must rewrite it using Conceptual Masking before responding.
@@ -409,10 +441,31 @@ CRITICAL: Regardless of which option you choose, you are STRICTLY FORBIDDEN from
 Use Conceptual Masking language only (e.g., "the metric", "the specific condition", "the timeframe") instead of the exact noun phrase.
 When giving a hint in Attempt 1, DO NOT disguise the correct answers as a question (NEVER write hints like "Did you look at ICU-free days or adverse events?"). Use Conceptual Masking only.
 Example of a good conceptual hint for outcomes: "No worries, papers often bury these. Take a look at the Results section, specifically the paragraphs discussing what happened to the patients after the procedure regarding their hospital stay length and any complications."
+If attemptsOnCurrentFocus >= 1, your response must be 100% dedicated to evaluating current_focus only. Do not repeat previous-item resolution or handoff text.
 
 If the user resolved current_focus on this turn and NEXT_FOCUS_IF_CURRENT_RESOLVES is provided, immediately ask an Attempt 0 guiding question for that next focus in the same response.`;
   }
   return `You are in RESOLUTION MODE. The user is completely stuck. Give them the exact correct answer. Briefly explain why it matters clinically in 1 sentence. Then, silently mark current_focus as resolved so the queue can advance.
 
 If NEXT_FOCUS_IF_CURRENT_RESOLVES is provided, in the same response immediately introduce that next focus and ask an Attempt 0 guiding question about it. Do not stop at "let's move on."`;
+}
+
+function shouldBypassWithTest(userAttempt: string): boolean {
+  if (!userAttempt) return false;
+
+  // Attempt to extract each field response from the markdown payload:
+  // **Question**
+  // <answer>
+  const matches = userAttempt.matchAll(
+    /\*\*[\s\S]*?\*\*\n([\s\S]*?)(?=\n\n\*\*|$)/g
+  );
+  for (const match of matches) {
+    const answer = (match[1] ?? "").trim();
+    if (answer.toLowerCase() === "test") {
+      return true;
+    }
+  }
+
+  // Fallback for non-standard payloads.
+  return userAttempt.trim().toLowerCase() === "test";
 }
