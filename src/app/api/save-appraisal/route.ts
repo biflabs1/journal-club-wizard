@@ -106,6 +106,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    if (!data?.id) {
+      console.error("[save-appraisal] Insert succeeded but no row id returned.", {
+        userId: user.id,
+        articleTitle: article_title,
+      });
+      return NextResponse.json(
+        { error: "Save completed but no record id was returned." },
+        { status: 500 }
+      );
+    }
+
     return NextResponse.json({ success: true, id: data.id });
   } catch (err) {
     console.error("[save-appraisal] Unexpected error:", err);
